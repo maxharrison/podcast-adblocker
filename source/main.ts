@@ -1,7 +1,7 @@
 import { PodcastDownloader, PodcastDownloaderOpus } from "./podcastDownloader";
 import { Transcriber, CloudflareWhisperTranscriber } from "./transcriber";
 import { AdvertDetector, OpenAIGPTAdvertDetector } from "./advertDetector";
-import { AdvertStripper, FfmpegAdvertStripper } from "./advertStripper";
+import { AdvertStripper, FfmpegAdvertStripper, FfmpegAdvertSpeeder } from "./advertStripper";
 import { Exporter, R2Exporter } from "./exporter";
 import dotenv from 'dotenv';
 
@@ -63,7 +63,7 @@ async function main(): Promise<Response> {
 			process.env.OPENAI_API_KEY!,
 			process.env.OPENAI_BASE_URL!,
 		),
-		new FfmpegAdvertStripper(),
+		new FfmpegAdvertSpeeder(),
 		new R2Exporter(
 			process.env.S3_ENDPOINT!,
 			process.env.S3_ACCESS_KEY_ID!,

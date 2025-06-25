@@ -36,11 +36,27 @@ export class CloudflareWhisperTranscriber implements Transcriber {
 			throw new Error("Transcription failed or no words found");
 		}
 
-		const segments: TextSegment[] = resJson.result.words.map((word: any) => ({
-			startSeconds: word.start,
-			endSeconds: word.end,
-			text: word.word
-		}));
+		const segments: TextSegment[] = resJson.result.words
+			.map((word: any) => {
+				let { start, end, word: text } = word;
+
+				if (start == null && end == null) return null;
+
+				// If only one is null, copy the other
+				if (start == null) start = end;
+				if (end == null) end = start;
+
+				// Ensure the text is a string
+				if (typeof text !== 'string') return null;
+
+				return {
+					startSeconds: start,
+					endSeconds: end,
+					text
+				};
+			})
+			.filter((segment: TextSegment | null): segment is TextSegment => segment !== null);
+	
 
 		const transcription = z.array(TextSegmentSchema).parse(segments);
 
@@ -57,6 +73,8 @@ export class CloudflareWhisperTranscriber implements Transcriber {
 
 		for (const buffer of audioBuffers) {
 			const segments = await this.transcribe(buffer);
+
+			console.log(segments);
 
 			const adjustedSegments = segments.map(segment => ({
 				startSeconds: segment.startSeconds + offset,
