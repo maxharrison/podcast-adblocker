@@ -1,4 +1,4 @@
-name: Deploy to ECR and Lambda
+name: Deploy
 
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ env:
   LAMBDA_FUNCTION_NAME: podcast-adblocker
 
 jobs:
-  deploy:
+  Deploy:
     runs-on: ubuntu-latest
     
     steps:
