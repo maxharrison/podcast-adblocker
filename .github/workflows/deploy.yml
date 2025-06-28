@@ -2,11 +2,6 @@ name: Deploy to ECR and Lambda
 
 on:
   workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Git tag to deploy'
-        required: true
-        type: string
 
 env:
   AWS_REGION: eu-west-2
@@ -21,8 +16,6 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
-      with:
-        ref: ${{ github.event.inputs.tag }}
     
     - name: Configure AWS credentials
       uses: aws-actions/configure-aws-credentials@v4
@@ -37,12 +30,12 @@ jobs:
     
     - name: Build, tag, and push image to Amazon ECR
       run: |
-        docker build -t $ECR_REPOSITORY:${{ github.event.inputs.tag }} .
-        docker tag $ECR_REPOSITORY:${{ github.event.inputs.tag }} $ECR_REGISTRY/$ECR_REPOSITORY:${{ github.event.inputs.tag }}
-        docker push $ECR_REGISTRY/$ECR_REPOSITORY:${{ github.event.inputs.tag }}
+        docker build -t $ECR_REPOSITORY:${{ github.ref_name }} .
+        docker tag $ECR_REPOSITORY:${{ github.ref_name }} $ECR_REGISTRY/$ECR_REPOSITORY:${{ github.ref_name }}
+        docker push $ECR_REGISTRY/$ECR_REPOSITORY:${{ github.ref_name }}
     
     - name: Update Lambda function
       run: |
         aws lambda update-function-code \
           --function-name $LAMBDA_FUNCTION_NAME \
-          --image-uri $ECR_REGISTRY/$ECR_REPOSITORY:${{ github.event.inputs.tag }}
+          --image-uri $ECR_REGISTRY/$ECR_REPOSITORY:${{ github.ref_name }}
