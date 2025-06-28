@@ -1,3 +1,4 @@
+// import { APIGatewayProxyHandler } from "aws-lambda";
 import { PodcastDownloader, PodcastDownloaderOpus } from "./podcastDownloader";
 import { Transcriber, CloudflareWhisperTranscriber } from "./transcriber";
 import { AdvertDetector, OpenAIGPTAdvertDetector } from "./advertDetector";
@@ -51,6 +52,35 @@ export class PodcastProcessor {
 }
 
 
+// export const handler: APIGatewayProxyHandler = async (event, context) => {
+// 	const processor = new PodcastProcessor(
+// 		new PodcastDownloaderOpus(),
+// 		new CloudflareWhisperTranscriber(
+// 			process.env.CLOUDFLARE_ACCOUNT_ID!,
+// 			process.env.CLOUDFLARE_API_TOKEN!
+// 		),
+// 		new OpenAIGPTAdvertDetector(
+// 			process.env.OPENAI_API_KEY!,
+// 			process.env.OPENAI_BASE_URL!,
+// 		),
+// 		new FfmpegAdvertSpeeder(),
+// 		new R2Exporter(
+// 			process.env.S3_ENDPOINT!,
+// 			process.env.S3_ACCESS_KEY_ID!,
+// 			process.env.S3_SECRET_ACCESS_KEY!,
+// 			process.env.S3_BUCKET_NAME!,
+// 			process.env.S3_PUBLIC_URL!
+// 		),
+// 		process.env.PODCAST_URL!
+// 	);
+// 	await processor.run();
+// 	return {
+// 		statusCode: 200,
+// 		body: JSON.stringify({ message: "Success" }),
+// 	};
+// };
+
+
 async function main(): Promise<Response> {
 
 	const processor = new PodcastProcessor(
@@ -77,6 +107,5 @@ async function main(): Promise<Response> {
 	await processor.run();
 	return new Response(`Success`);
 }
-
 
 main()
