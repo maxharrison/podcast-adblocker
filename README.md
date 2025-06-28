@@ -5,6 +5,7 @@ This is a podcast adblocker, that uses various AI tools to remove adverts from p
 A lot of the inital code is kind of crap and error prone - most of it is written by LLMs. I am just trying to get a working version running and then I will go in and add tests, and refactor mostly manually to a point where I like it.
 
 Todos:
+
 - Rewrite in Go, maybe as command line tool that the container runs as a cron job?
 - Add tests for each module
 - Parallelise the transcription calls so its quick, and make the chunks duration configurable
@@ -15,4 +16,5 @@ Todos:
 - Dont think we actually need to transcribe it to opus, do some testing with just shorter chunk durations to speed up transcription time with parallelisation
 - Make (maybe) commands for running and builidng the image and running tests etc
 - Linting
-- Github actions for CI and CD
+- Github actions for CI
+- Speed up GH actions, and docker builds
