@@ -1,6 +1,6 @@
-import OpenAI from "openai";
-import { z } from "zod";
-import { TextSegment } from './models';
+import { OpenAI } from "npm:openai";
+import { z } from "npm:zod";
+import { TextSegment, TimeRange } from './models.ts';
 
 
 export const AdvertSegmentSchema = z.object({
@@ -18,7 +18,7 @@ export interface AdvertDetector {
 }
 
 export class OpenAIGPTAdvertDetector implements AdvertDetector {
-	private openai: OpenAI;
+	protected openai: OpenAI;
 
 	constructor(private apiKey: string, private baseURL: string, private model = "gpt-4.1-mini") {
 		this.openai = new OpenAI({
@@ -47,11 +47,11 @@ export class OpenAIGPTAdvertDetector implements AdvertDetector {
 		
 		Return a list of start and end times (in seconds) for each advert segment, along with a short plain-text description (1–2 sentences) of what the advert is promoting.
 		
-		Do **not** include content-related discussions or native ads that are tightly integrated into the episode’s subject matter.
+		Do **not** include content-related discussions or native ads that are tightly integrated into the episode's subject matter.
 		
 		### Example Input Transcript (formatted as serialized segments):
 		
-		<[s=12.00] Welcome to the show! [e=15.00]> <[s=15.01] This episode is sponsored by Acme Corp – makers of smart socks. [e=22.50]> <[s=22.51] Now let’s dive into the interview with Dr. Jane Smith about climate change. [e=30.00]>
+		<[s=12.00] Welcome to the show! [e=15.00]> <[s=15.01] This episode is sponsored by Acme Corp – makers of smart socks. [e=22.50]> <[s=22.51] Now let's dive into the interview with Dr. Jane Smith about climate change. [e=30.00]>
 		
 		### Expected Output:
 		{

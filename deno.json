@@ -1,0 +1,14 @@
+{
+  "tasks": {
+    "start": "deno run --env-file -A source/main.ts"
+  },
+  "lint": {
+    "files": {
+      "include": ["source/"]
+    }
+  },
+  "nodeModulesDir": "auto",
+  "imports": {
+    "openai": "npm:openai@^5.8.2"
+  }
+} 
