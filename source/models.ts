@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'npm:zod';
 
 export const TimeRangeSchema = z.object({
   startSeconds: z.number(),

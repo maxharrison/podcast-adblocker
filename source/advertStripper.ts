@@ -1,10 +1,10 @@
-import { TimeRange } from './models';
-import ffmpegPath from '@ffmpeg-installer/ffmpeg';
-import ffmpeg from 'fluent-ffmpeg';
-import { tmpdir } from 'os';
-import { join } from 'path';
-import { writeFile, readFile, unlink } from 'fs/promises';
-import { randomUUID } from 'crypto';
+import { TimeRange } from './models.ts';
+import ffmpegPath from 'npm:@ffmpeg-installer/ffmpeg';
+import ffmpeg from 'npm:fluent-ffmpeg';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { writeFile, readFile, unlink } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 
 ffmpeg.setFfmpegPath(ffmpegPath.path);
 

@@ -1,20 +1,25 @@
-import { TextSegment, TextSegmentSchema } from "./models";
-import { z } from 'zod';
+import { TextSegment, TextSegmentSchema } from './models.ts';
+import { z } from 'npm:zod';
 import { Buffer } from 'node:buffer';
+import { promises as fs } from 'node:fs';
+import { exec } from 'node:child_process';
+import { promisify } from 'node:util';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 
 
 
 export interface Transcriber {
 	transcribe(audio: ArrayBuffer): Promise<TextSegment[]>;
-	transcribeMultiple(audioBuffers: ArrayBuffer[], audioBufferLengthMinutes?: number): Promise<TextSegment[]>;
 }
 
 
 export class CloudflareWhisperTranscriber implements Transcriber {
+	private execAsync = promisify(exec);
 
 	constructor(private accountId: string, private apiToken: string) {}	
 
-	async transcribe(audio: ArrayBuffer): Promise<TextSegment[]> {
+	async transcribeSingleSegment(audio: ArrayBuffer): Promise<TextSegment[]> {
 		const api_url = `https://api.cloudflare.com/client/v4/accounts/${this.accountId}/ai/run/@cf/openai/whisper`;
 
 		const response = await fetch(api_url, {
@@ -32,11 +37,32 @@ export class CloudflareWhisperTranscriber implements Transcriber {
 
 		const resJson = await response.json();
 
-		if (!resJson.success || !resJson.result?.words) {
-			throw new Error("Transcription failed or no words found");
+		if (!resJson.success || !resJson.result) {
+			throw new Error("Transcription failed");
 		}
 
-		const segments: TextSegment[] = resJson.result.words
+		const result = resJson.result;
+		let wordsArray: any[] = [];
+
+		if (result.words) {
+			if (Array.isArray(result.words)) {
+				wordsArray = result.words;
+			} else {
+				wordsArray = [result.words];
+			}
+		} else if (result.text) {
+			wordsArray = [{
+				word: result.text,
+				start: 0,
+				end: 1
+			}];
+		}
+
+		if (wordsArray.length === 0) {
+			throw new Error("No transcription data found");
+		}
+
+		const segments: TextSegment[] = wordsArray
 			.map((word: any) => {
 				let { start, end, word: text } = word;
 
@@ -67,26 +93,79 @@ export class CloudflareWhisperTranscriber implements Transcriber {
 		return transcription;
 	}
 
-	async transcribeMultiple(audioBuffers: ArrayBuffer[], audioBufferLengthMinutes: number = 15): Promise<TextSegment[]> {
-		let allSegments: TextSegment[] = [];
-		let offset = 0;
+	private async splitAudioIntoSegments(audio: ArrayBuffer): Promise<{ filePath: string; offsetSeconds: number }[]> {
+		const tempDir = tmpdir();
+		const timestamp = Date.now();
+		const inputFile = join(tempDir, `audio_${timestamp}.wav`);
+		const outputPattern = join(tempDir, `segment_${timestamp}_%03d.mp3`);
 
-		for (const buffer of audioBuffers) {
-			const segments = await this.transcribe(buffer);
+		try {
+			await fs.writeFile(inputFile, Buffer.from(audio));
 
-			console.log(segments);
+			const ffmpegCommand = `ffmpeg -i "${inputFile}" -f segment -segment_time 60 -c:a libmp3lame -b:a 64k -ar 16000 "${outputPattern}"`;
+			await this.execAsync(ffmpegCommand);
 
-			const adjustedSegments = segments.map(segment => ({
-				startSeconds: segment.startSeconds + offset,
-				endSeconds: segment.endSeconds + offset,
-				text: segment.text
-			}));
+			const segmentFiles = await fs.readdir(tempDir);
+			const segments = segmentFiles
+				.filter(file => file.startsWith(`segment_${timestamp}_`))
+				.sort()
+				.map(async (file, index) => {
+					const filePath = join(tempDir, file);
+					const stats = await fs.stat(filePath);
+					console.log(`Segment ${index}: ${file}, size: ${(stats.size / 1024 / 1024).toFixed(2)} MB`);
+					return {
+						filePath,
+						offsetSeconds: index * 60
+					};
+				});
 
-			allSegments.push(...adjustedSegments);
-
-			offset += audioBufferLengthMinutes * 60;
+			const segmentResults = await Promise.all(segments);
+			await fs.unlink(inputFile);
+			return segmentResults;
+		} catch (error) {
+			try {
+				await fs.unlink(inputFile);
+			} catch {}
+			throw new Error(`Failed to split audio: ${error}`);
 		}
-
-		return allSegments;
 	}
+
+	private async processSegmentFile(filePath: string): Promise<ArrayBuffer> {
+		const buffer = await fs.readFile(filePath);
+		return buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+	}
+
+	private adjustSegmentTimestamps(segments: TextSegment[], offsetSeconds: number): TextSegment[] {
+		return segments.map(segment => ({
+			...segment,
+			startSeconds: segment.startSeconds + offsetSeconds,
+			endSeconds: segment.endSeconds + offsetSeconds
+		}));
+	}
+
+	async transcribe(audio: ArrayBuffer): Promise<TextSegment[]> {
+		const segments = await this.splitAudioIntoSegments(audio);
+		
+		try {
+			const transcriptionPromises = segments.map(async (segment) => {
+				const segmentAudio = await this.processSegmentFile(segment.filePath);
+				const transcription = await this.transcribeSingleSegment(segmentAudio);
+				return this.adjustSegmentTimestamps(transcription, segment.offsetSeconds);
+			});
+
+			const results = await Promise.all(transcriptionPromises);
+			
+			await Promise.all(segments.map(segment => 
+				fs.unlink(segment.filePath).catch(() => {})
+			));
+
+			return results.flat().sort((a, b) => a.startSeconds - b.startSeconds);
+		} catch (error) {
+			await Promise.all(segments.map(segment => 
+				fs.unlink(segment.filePath).catch(() => {})
+			));
+			throw error;
+		}
+	}
+
 }

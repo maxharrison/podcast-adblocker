@@ -1,8 +1,8 @@
-import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
-import { StrippedResult } from './advertStripper';
-import { FeedMetadata, EpisodeMetadata } from './models';
-import { parseBuffer } from 'music-metadata';
-import * as xml2js from 'xml2js';
+import { S3Client, GetObjectCommand, PutObjectCommand } from 'npm:@aws-sdk/client-s3';
+import { StrippedResult } from './advertStripper.ts';
+import { FeedMetadata, EpisodeMetadata } from './models.ts';
+import { parseBuffer } from 'npm:music-metadata';
+import * as xml2js from 'npm:xml2js';
 
 
 export interface Exporter {
