@@ -1,0 +1,23 @@
+[project]
+name = "podcast-adblocker"
+version = "0.1.0"
+description = ""
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "aiohttp>=3.12.14",
+    "feedparser>=6.0.11",
+    "pydantic>=2.11.7",
+]
+
+[dependency-groups]
+dev = [
+    "aioresponses>=0.7.8",
+    "pytest>=8.4.1",
+    "pytest-asyncio>=1.1.0",
+]
+
+[tool.pytest.ini_options]
+filterwarnings = [
+    "ignore::DeprecationWarning:feedparser.*",
+]

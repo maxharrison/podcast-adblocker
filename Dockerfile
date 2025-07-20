@@ -1,14 +1,22 @@
-FROM node:20
+# FROM python:3.11-slim
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg \
-    && rm -rf /var/lib/apt/lists/*
+# RUN apt-get update \
+#     && apt-get install -y --no-install-recommends ffmpeg curl \
+#     && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci
-COPY tsconfig.json ./
-COPY source/ ./source/
-RUN npx tsc
+# # Install UV
+# COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
 
-CMD ["node", "dist/main.js"]
+# WORKDIR /app
+
+# # Copy project files
+# COPY pyproject.toml ./
+# COPY uv.lock* ./
+
+# # Install dependencies
+# RUN uv sync --frozen
+
+# # Copy source code
+# COPY source/ ./source/
+
+# CMD ["uv", "run", "python", "-m", "source.main"]
