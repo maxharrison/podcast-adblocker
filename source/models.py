@@ -1,14 +1,10 @@
 from pydantic import BaseModel
-# from typing import Optional
 
 
-# class TimeRange(BaseModel):
-#     start_seconds: float
-#     end_seconds: float
-
-
-# class TextSegment(TimeRange):
-#     text: str
+class WordTimestamp(BaseModel):
+    word: str
+    start: float
+    end: float
 
 
 class FeedMetadata(BaseModel):
