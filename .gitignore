@@ -4,3 +4,4 @@ output/
 .pytest_cache
 .venv
 __pycache__/
+.ruff_cache/
