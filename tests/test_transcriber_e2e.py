@@ -30,7 +30,7 @@ class TestTranscriberE2E:
     async def test_transcribe(self):
         """Test the transcriber."""
         # TODO: Implement accuracy testing with 95% threshold
-        # 
+        #
         # Plan:
         # 1. Generate Reference Fixture
         #    - Run transcriber on test audio to create baseline JSON fixture
@@ -39,7 +39,7 @@ class TestTranscriberE2E:
         # 2. Create Accuracy Helper
         #    - Build tests/helpers/transcription_accuracy.py with:
         #      - Text normalization (lowercase, punctuation removal)
-        #      - Word-level comparison functions  
+        #      - Word-level comparison functions
         #      - Timing tolerance checking (±0.5s)
         #      - Accuracy percentage calculation
         #
@@ -52,7 +52,7 @@ class TestTranscriberE2E:
         # 4. Add Fixture Generation Script
         #    - Create utility to regenerate fixture when needed
         #    - Ensure reproducible baseline for regression testing
-        
+
         audio_data = self.load_test_audio("ft-news-briefing.mp3")
 
         segments = await self.transcriber.transcribe(audio_data)
