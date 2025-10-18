@@ -1,5 +1,6 @@
 import pytest
-from aioresponses import aioresponses
+import respx
+import httpx
 import sys
 import os
 
@@ -165,37 +166,41 @@ Learn more about your ad choices. Visit podcastchoices.com/adchoices""",
             ),
         ],
     )
+    @respx.mock
     async def test_rss_parsing(
         self, fixture_file, expected_feed, expected_episode, audio_url
     ):
         downloader = PodcastDownloader()
         xml_content = load_fixture(fixture_file)
 
-        with aioresponses() as mock:
-            mock.get(
-                "https://example.com/rss",
-                body=xml_content,
-                content_type="application/rss+xml",
+        respx.get("https://example.com/rss").mock(
+            return_value=httpx.Response(
+                200,
+                text=xml_content,
+                headers={"content-type": "application/rss+xml"},
             )
-            mock.get(audio_url, body=SAMPLE_AUDIO_DATA)
+        )
+        respx.get(audio_url).mock(
+            return_value=httpx.Response(200, content=SAMPLE_AUDIO_DATA)
+        )
 
-            (
-                audio_buffer,
-                feed_metadata,
-                episode_metadata,
-            ) = await downloader.download_latest_episode("https://example.com/rss")
+        (
+            audio_buffer,
+            feed_metadata,
+            episode_metadata,
+        ) = await downloader.download_latest_episode("https://example.com/rss")
 
-            assert audio_buffer == SAMPLE_AUDIO_DATA
+        assert audio_buffer == SAMPLE_AUDIO_DATA
 
-            assert feed_metadata.title == expected_feed.title
-            assert feed_metadata.description == expected_feed.description
-            assert feed_metadata.language == expected_feed.language
-            assert feed_metadata.image_url == expected_feed.image_url
-            assert feed_metadata.author == expected_feed.author
-            assert feed_metadata == expected_feed
+        assert feed_metadata.title == expected_feed.title
+        assert feed_metadata.description == expected_feed.description
+        assert feed_metadata.language == expected_feed.language
+        assert feed_metadata.image_url == expected_feed.image_url
+        assert feed_metadata.author == expected_feed.author
+        assert feed_metadata == expected_feed
 
-            assert episode_metadata.title == expected_episode.title
-            assert episode_metadata.guid == expected_episode.guid
-            assert episode_metadata.publish_date == expected_episode.publish_date
-            assert episode_metadata.description == expected_episode.description
-            assert episode_metadata == expected_episode
+        assert episode_metadata.title == expected_episode.title
+        assert episode_metadata.guid == expected_episode.guid
+        assert episode_metadata.publish_date == expected_episode.publish_date
+        assert episode_metadata.description == expected_episode.description
+        assert episode_metadata == expected_episode
