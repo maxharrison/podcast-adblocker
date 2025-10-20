@@ -27,19 +27,9 @@ class PodcastProcessor:
 
         print("\nTranscribing podcast...")
         transcription = await self.transcriber.transcribe(audio_buffer)
-        print(f"Podcast transcribed: {len(transcription)} segments")
+        print(f"Podcast transcribed: {len(transcription)} words")
 
-        print("\nSaving transcription to file...")
-        transcription_text = "\n".join(
-            [
-                f"[{segment.start_seconds:.2f}s - {segment.end_seconds:.2f}s] {segment.text}"
-                for segment in transcription
-            ]
-        )
-
-        with open("transcription.txt", "w") as f:
-            f.write(transcription_text)
-        print("Transcription saved to transcription.txt")
+        
 
 
 async def main() -> str:
