@@ -29,8 +29,6 @@ class PodcastProcessor:
         transcription = await self.transcriber.transcribe(audio_buffer)
         print(f"Podcast transcribed: {len(transcription)} words")
 
-        
-
 
 async def main() -> str:
     processor = PodcastProcessor(

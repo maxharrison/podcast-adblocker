@@ -33,7 +33,9 @@ class TestTranscriberE2E:
         with open(fixture_path, "rb") as f:
             return f.read()
 
-    async def test_transcribe(self, word_accuracy_threshold=95.0, timing_accuracy_threshold=95.0):
+    async def test_transcribe(
+        self, word_accuracy_threshold=95.0, timing_accuracy_threshold=95.0
+    ):
         fixture_path = os.path.join(
             os.path.dirname(__file__), "fixtures", "ft-news-briefing-expected.json"
         )
@@ -83,4 +85,6 @@ class TestTranscriberE2E:
             print(f"  - Timing accuracy {timing_accuracy:.2f}% is below 80% threshold")
 
         assert word_pass, f"Word accuracy {word_accuracy:.2f}% is below 90% threshold"
-        assert timing_pass, f"Timing accuracy {timing_accuracy:.2f}% is below 80% threshold"
+        assert timing_pass, (
+            f"Timing accuracy {timing_accuracy:.2f}% is below 80% threshold"
+        )

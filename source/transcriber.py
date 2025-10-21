@@ -137,5 +137,5 @@ class Transcriber:
             transcriptions_segments
         )
 
-        print(f"Transcription complete")
+        print("Transcription complete")
         return transcription_segments
