@@ -1,6 +1,6 @@
-.PHONY: start test e2e lint
+.PHONY: run test e2e lint
 
-start:
+run:
 	set -a && . ./.env && set +a && uv run python -m source.main
 
 test:

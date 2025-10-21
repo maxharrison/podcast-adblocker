@@ -7,6 +7,12 @@ class WordTimestamp(BaseModel):
     end: float
 
 
+class AdvertSegment(BaseModel):
+    start_seconds: float
+    end_seconds: float
+    description: str
+
+
 class FeedMetadata(BaseModel):
     title: str
     description: str
