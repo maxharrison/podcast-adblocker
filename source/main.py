@@ -3,6 +3,7 @@ import asyncio
 from .podcast_downloader import PodcastDownloader
 from .transcriber import Transcriber
 from .advert_detector import OpenAIGPTAdvertDetector
+from .audio_editor import PydubAudioEditor
 
 
 class PodcastProcessor:
@@ -11,11 +12,13 @@ class PodcastProcessor:
         podcast_downloader,
         transcriber,
         advert_detector,
+        audio_editor,
         podcast_feed_url: str,
     ):
         self.podcast_downloader = podcast_downloader
         self.transcriber = transcriber
         self.advert_detector = advert_detector
+        self.audio_editor = audio_editor
         self.podcast_feed_url = podcast_feed_url
 
     async def run(self) -> None:
@@ -37,6 +40,10 @@ class PodcastProcessor:
         for i, ad in enumerate(advert_segments, 1):
             print(f"  Ad {i}: {ad.start_seconds:.2f}s - {ad.end_seconds:.2f}s ({ad.description})")
 
+        print("\nRemoving advertisement segments from audio...")
+        advertisement_free_audio = self.audio_editor.remove_segments(audio_buffer, advert_segments)
+        print(f"Advertisements removed successfully")
+
 
 async def main() -> str:
     processor = PodcastProcessor(
@@ -48,6 +55,7 @@ async def main() -> str:
         OpenAIGPTAdvertDetector(
             api_key=os.environ["OPENAI_API_KEY"],
         ),
+        PydubAudioEditor(),
         os.environ["PODCAST_URL"],
     )
 
