@@ -4,14 +4,18 @@ import base64
 import asyncio
 from pydub import AudioSegment
 import io
+import ssl
 from .models import WordTimestamp
 
 
 TIMEOUT = 240
 CONNECT_TIMEOUT = 10
 SEGMENT_LENGTH = 60
-MAX_RETRIES = 3
+MAX_RETRIES = 5
 RETRY_DELAY = 5
+MAX_CONCURRENT_REQUESTS = (
+    3  # Limit concurrent API requests to avoid overwhelming the API
+)
 
 
 class Transcriber:
@@ -30,10 +34,17 @@ class Transcriber:
                 response.raise_for_status()
                 print("API request successful")
                 return response.json()
-        except (httpx.HTTPStatusError, httpx.TimeoutException, httpx.RequestError) as e:
+        except (
+            httpx.HTTPStatusError,
+            httpx.TimeoutException,
+            httpx.RequestError,
+            ssl.SSLError,
+        ) as e:
             print(f"API request failed: {type(e).__name__}: {e}")
             should_retry = retries > 0 and (
-                isinstance(e, (httpx.TimeoutException, httpx.RequestError))
+                isinstance(
+                    e, (httpx.TimeoutException, httpx.RequestError, ssl.SSLError)
+                )
                 or (
                     isinstance(e, httpx.HTTPStatusError)
                     and e.response.status_code in (429, *range(500, 600))
@@ -115,15 +126,28 @@ class Transcriber:
 
         return combined
 
+    async def _transcribe_with_semaphore(
+        self, semaphore: asyncio.Semaphore, segment: bytes, index: int
+    ) -> dict:
+        """Transcribe a segment with semaphore-controlled concurrency"""
+        async with semaphore:
+            print(f"Transcribing segment {index + 1}...")
+            return await self.transcribe_cloudflare_whisper_large_v3_turbo(segment)
+
     async def transcribe(self, audio: bytes) -> List[WordTimestamp]:
         print("Starting transcription process...")
         audios = await self.split_audio(audio)
 
-        print(f"Transcribing {len(audios)} segments in parallel...")
+        # Create semaphore to limit concurrent requests
+        semaphore = asyncio.Semaphore(MAX_CONCURRENT_REQUESTS)
+
+        print(
+            f"Transcribing {len(audios)} segments (max {MAX_CONCURRENT_REQUESTS} concurrent)..."
+        )
         transcriptions = await asyncio.gather(
             *(
-                self.transcribe_cloudflare_whisper_large_v3_turbo(segment)
-                for segment in audios
+                self._transcribe_with_semaphore(semaphore, segment, i)
+                for i, segment in enumerate(audios)
             )
         )
 

@@ -2,8 +2,6 @@ from typing import Protocol
 from pydantic_ai import Agent
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.openai import OpenAIProvider
-from pydantic_ai.models.google import GoogleModel
-from pydantic_ai.providers.google import GoogleProvider
 from .models import WordTimestamp, AdvertSegment
 
 
@@ -57,9 +55,7 @@ Each word has its own precise start and end time in seconds.
 Make sure the resulting podcast audio **still makes logical sense and flows naturally** after removing these segments.
 """.strip()
 
-    def __init__(
-        self, model
-    ):
+    def __init__(self, model):
         self.agent: Agent[None, list[AdvertSegment]] = Agent(
             model,
             output_type=list[AdvertSegment],
@@ -98,7 +94,7 @@ class OpenAIGPTAdvertDetector(PydanticAIAdvertDetector):
         self.base_url = base_url
 
         provider = OpenAIProvider(api_key=api_key, base_url=base_url)
-        model = OpenAIChatModel('gpt-5-mini', provider=provider)
+        model = OpenAIChatModel("gpt-5-mini", provider=provider)
 
         super().__init__(model)
 

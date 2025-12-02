@@ -77,7 +77,9 @@ class TestPydubAudioEditor:
         self, editor: PydubAudioEditor, sample_audio_bytes: bytes
     ):
         """Test removing segment at the very end."""
-        segments = [AdvertSegment(start_seconds=8.0, end_seconds=10.0, description="Ad")]
+        segments = [
+            AdvertSegment(start_seconds=8.0, end_seconds=10.0, description="Ad")
+        ]
 
         result = editor.remove_segments(sample_audio_bytes, segments)
 
@@ -90,7 +92,9 @@ class TestPydubAudioEditor:
         """Test that overlapping segments raise ValueError."""
         segments = [
             AdvertSegment(start_seconds=2.0, end_seconds=5.0, description="Ad 1"),
-            AdvertSegment(start_seconds=4.0, end_seconds=7.0, description="Ad 2"),  # Overlaps!
+            AdvertSegment(
+                start_seconds=4.0, end_seconds=7.0, description="Ad 2"
+            ),  # Overlaps!
         ]
 
         with pytest.raises(ValueError, match="overlaps"):
@@ -101,7 +105,9 @@ class TestPydubAudioEditor:
     ):
         """Test that segment beyond audio duration raises ValueError."""
         segments = [
-            AdvertSegment(start_seconds=8.0, end_seconds=15.0, description="Ad")  # Beyond 10s!
+            AdvertSegment(
+                start_seconds=8.0, end_seconds=15.0, description="Ad"
+            )  # Beyond 10s!
         ]
 
         with pytest.raises(ValueError, match="audio duration is only"):
@@ -111,7 +117,9 @@ class TestPydubAudioEditor:
         self, editor: PydubAudioEditor, sample_audio_bytes: bytes
     ):
         """Test that negative start time raises ValueError."""
-        segments = [AdvertSegment(start_seconds=-1.0, end_seconds=2.0, description="Ad")]
+        segments = [
+            AdvertSegment(start_seconds=-1.0, end_seconds=2.0, description="Ad")
+        ]
 
         with pytest.raises(ValueError, match="negative start time"):
             editor.remove_segments(sample_audio_bytes, segments)
@@ -120,7 +128,9 @@ class TestPydubAudioEditor:
         self, editor: PydubAudioEditor, sample_audio_bytes: bytes
     ):
         """Test that negative end time raises ValueError."""
-        segments = [AdvertSegment(start_seconds=1.0, end_seconds=-2.0, description="Ad")]
+        segments = [
+            AdvertSegment(start_seconds=1.0, end_seconds=-2.0, description="Ad")
+        ]
 
         with pytest.raises(ValueError, match="negative end time"):
             editor.remove_segments(sample_audio_bytes, segments)
@@ -147,7 +157,9 @@ class TestPydubAudioEditor:
         self, editor: PydubAudioEditor, sample_audio_bytes: bytes
     ):
         """Test that covering entire audio with ads raises ValueError."""
-        segments = [AdvertSegment(start_seconds=0.0, end_seconds=10.0, description="Ad")]
+        segments = [
+            AdvertSegment(start_seconds=0.0, end_seconds=10.0, description="Ad")
+        ]
 
         with pytest.raises(ValueError, match="cover the entire audio duration"):
             editor.remove_segments(sample_audio_bytes, segments)
