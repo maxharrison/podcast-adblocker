@@ -11,3 +11,7 @@ e2e:
 
 lint:
 	uv run ruff check --fix . && uv run ruff format .
+
+typecheck:
+	uv run basedpyright .
+	

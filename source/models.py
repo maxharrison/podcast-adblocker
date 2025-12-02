@@ -19,6 +19,10 @@ class FeedMetadata(BaseModel):
     language: str
     image_url: str
     author: str
+    guid: str
+    link: str
+    category: str = "Technology"
+    explicit: str = "no"
 
 
 class EpisodeMetadata(BaseModel):
@@ -26,3 +30,6 @@ class EpisodeMetadata(BaseModel):
     guid: str
     publish_date: str
     description: str
+    link: str | None = None
+    image_url: str | None = None
+    explicit: str | None = None

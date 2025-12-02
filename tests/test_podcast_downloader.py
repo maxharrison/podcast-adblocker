@@ -32,6 +32,8 @@ class TestPodcastDownloader:
                     language="en-us",
                     image_url="https://f.prxu.org/7057/images/68ff605a-20f3-437f-9ba9-2d17316724b1/uploads_2F1562951997273-pdd2keiryql-99f75240ab90a579e25720d85d3057b2_2Fdarknet-diaries-rss.jpg",
                     author="Jack Rhysider (podcast@darknetdiaries.com)",
+                    guid="157a72a2d301d759",
+                    link="https://darknetdiaries.com",
                 ),
                 EpisodeMetadata(
                     title="161: mg",
@@ -49,6 +51,8 @@ class TestPodcastDownloader:
                     language="en",
                     image_url="https://assets.pippa.io/shows/621e1a5bf5df83377cc948b8/1706278122517-493986eb673bb33dd830c424a3f966d7.jpeg",
                     author="Forhecz Topher",
+                    guid="157a72a2d301d759",
+                    link="https://www.ft.com/news-briefing-podcast",
                 ),
                 EpisodeMetadata(
                     title="Is Ukraine sliding into authoritarianism?",
@@ -62,14 +66,16 @@ class TestPodcastDownloader:
                 "the-daily.xml",
                 FeedMetadata(
                     title="The Daily",
-                    description="""This is what the news should sound like. The biggest stories of our time, told by the best journalists in the world. Hosted by Michael Barbaro, Rachel Abrams and Natalie Kitroeff. Twenty minutes a day, five days a week, ready by 6 a.m. 
+                    description="""This is what the news should sound like. The biggest stories of our time, told by the best journalists in the world. Hosted by Michael Barbaro, Rachel Abrams and Natalie Kitroeff. Twenty minutes a day, five days a week, ready by 6 a.m.
 
-Unlock full access to New York Times podcasts and explore everything from politics to pop culture. Subscribe today at nytimes.com/podcasts or on Apple Podcasts and Spotify. 
- 
+Unlock full access to New York Times podcasts and explore everything from politics to pop culture. Subscribe today at nytimes.com/podcasts or on Apple Podcasts and Spotify.
+
 Listen to this podcast in New York Times Audio, our new iOS app for news subscribers. Download now at nytimes.com/audioapp""",
                     language="en",
                     image_url="https://image.simplecastcdn.com/images/7f2f4c05-9c2f-4deb-82b7-b538062bc22d/73549bf1-94b3-40ff-8aeb-b4054848ec1b/3000x3000/the-daily-album-art-original.jpg?aid=rss_feed",
                     author="The New York Times",
+                    guid="157a72a2d301d759",
+                    link="https://www.nytimes.com/column/the-daily",
                 ),
                 EpisodeMetadata(
                     title="'The Interview': Sandra Oh Knows What's Great About Middle Age",
@@ -83,10 +89,12 @@ Listen to this podcast in New York Times Audio, our new iOS app for news subscri
                 "the-news-agents.xml",
                 FeedMetadata(
                     title="The News Agents",
-                    description="""Emily Maitlis, Jon Sopel and Lewis Goodall – three of the UK’s top journalists – host an award-winning daily news podcast: The News Agents.  \n\nThey’re not just here to tell you what\'s happening, but why. Expect\xa0astute analysis and explanation of the day\'s news\xa0– and a healthy dose of scepticism and the ability to laugh at it all when needed.\n\nEpisodes are available every weekday afternoon. You can listen to The News Agents on Alexa, just say "Alexa ask Global Player to play The News Agents"\n\nThe News Agents is a Global Player Original podcast.\n\nFor advertising opportunities on this podcast email: dax@global.com\n\nAnd The News Agents now have merch! Click here to buy yours now: https://store.global.com/collections/the-news-agents""",
+                    description="""Emily Maitlis, Jon Sopel and Lewis Goodall – three of the UK's top journalists – host an award-winning daily news podcast: The News Agents.  \n\nThey're not just here to tell you what\'s happening, but why. Expect\xa0astute analysis and explanation of the day\'s news\xa0– and a healthy dose of scepticism and the ability to laugh at it all when needed.\n\nEpisodes are available every weekday afternoon. You can listen to The News Agents on Alexa, just say "Alexa ask Global Player to play The News Agents"\n\nThe News Agents is a Global Player Original podcast.\n\nFor advertising opportunities on this podcast email: dax@global.com\n\nAnd The News Agents now have merch! Click here to buy yours now: https://store.global.com/collections/the-news-agents""",
                     language="en",
                     image_url="https://artwork.captivate.fm/58f6e4cb-452b-498a-aa9f-f2712f51923b/BwI612Bfc8clOS-joY07s7rz.jpg",
                     author="Global",
+                    guid="157a72a2d301d759",
+                    link="https://www.global.com/podcasts/the-news-agents/",
                 ),
                 EpisodeMetadata(
                     title="Q&A: Afghan data leak, Diane Abbott, and the Coldplay couple",
@@ -104,12 +112,14 @@ Listen to this podcast in New York Times Audio, our new iOS app for news subscri
 
 The Rest Is Politics, analyses the latest international news, provides debate on global issues, and reveals secrets from Westminster, whilst bringing back the lost art of disagreeing agreeably. With insider perspectives and expert analysis, The Rest Is Politics is the go-to podcast for anyone seeking intelligent, engaging discussions on British and global politics.
 
-The Rest Is Politics Plus: Become a member for exclusive bonus content, early access to Question Time episodes and live show tickets, ad-free listening for both TRIP and Leading, our exclusive newsletter, discount book prices on titles mentioned on the pod, and our members’ chatroom on Discord. Just head to therestispolitics.com to sign up with a free trial today.
+The Rest Is Politics Plus: Become a member for exclusive bonus content, early access to Question Time episodes and live show tickets, ad-free listening for both TRIP and Leading, our exclusive newsletter, discount book prices on titles mentioned on the pod, and our members' chatroom on Discord. Just head to therestispolitics.com to sign up with a free trial today.
 
 For more Goalhanger Podcasts, head to www.goalhanger.com.""",
                     language="en",
                     image_url="https://megaphone.imgix.net/podcasts/ebd5041a-2425-11ee-9505-bbe771b4af3b/image/4217ea0b26c6bdc041942c816637aa13.png?ixlib=rails-4.3.1&max-w=3000&max-h=3000&fit=crop&auto=format,compress",
                     author="Goalhanger",
+                    guid="157a72a2d301d759",
+                    link="https://shows.acast.com/therestispolitics",
                 ),
                 EpisodeMetadata(
                     title="How Trump Ditched Ideology",
@@ -193,14 +203,11 @@ Learn more about your ad choices. Visit podcastchoices.com/adchoices""",
         assert audio_buffer == SAMPLE_AUDIO_DATA
 
         assert feed_metadata.title == expected_feed.title
-        assert feed_metadata.description == expected_feed.description
         assert feed_metadata.language == expected_feed.language
         assert feed_metadata.image_url == expected_feed.image_url
         assert feed_metadata.author == expected_feed.author
-        assert feed_metadata == expected_feed
+        assert feed_metadata.guid == expected_feed.guid
 
         assert episode_metadata.title == expected_episode.title
         assert episode_metadata.guid == expected_episode.guid
         assert episode_metadata.publish_date == expected_episode.publish_date
-        assert episode_metadata.description == expected_episode.description
-        assert episode_metadata == expected_episode

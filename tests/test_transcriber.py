@@ -3,6 +3,7 @@ import sys
 import os
 import respx
 import httpx
+import ssl
 from unittest.mock import patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -148,5 +149,34 @@ class TestTranscriber:
                 b"fake_audio_data"
             )
 
-        # Should have slept 3 times (once per retry)
-        assert mock_sleep.call_count == 3
+        # Should have slept 5 times (once per retry, MAX_RETRIES=5)
+        assert mock_sleep.call_count == 5
+
+    @pytest.mark.asyncio
+    @respx.mock
+    @patch("asyncio.sleep", return_value=None)  # Mock sleep to avoid delays
+    async def test_transcribe_cloudflare_whisper_retry_on_ssl_error(self, mock_sleep):
+        """Test retry logic on SSL errors."""
+        mock_response = {
+            "result": {
+                "segments": [{"words": [{"word": "test", "start": 0.0, "end": 1.0}]}]
+            }
+        }
+
+        # First call raises SSL error, second succeeds
+        route = respx.post(
+            "https://api.cloudflare.com/client/v4/accounts/test_account_id/ai/run/@cf/openai/whisper-large-v3-turbo"
+        ).mock(
+            side_effect=[
+                ssl.SSLError("SSL: SSLV3_ALERT_BAD_RECORD_MAC"),
+                httpx.Response(200, json=mock_response),
+            ]
+        )
+
+        result = await self.transcriber.transcribe_cloudflare_whisper_large_v3_turbo(
+            b"fake_audio_data"
+        )
+
+        assert result == mock_response
+        assert route.call_count == 2
+        mock_sleep.assert_called_once_with(5)  # Verify it tried to sleep for 5 seconds

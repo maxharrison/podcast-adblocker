@@ -62,9 +62,7 @@ class PydubAudioEditor(AudioEditor):
 
         return output_buffer.getvalue()
 
-    def _sort_segments(
-        self, segments: list[AdvertSegment]
-    ) -> list[AdvertSegment]:
+    def _sort_segments(self, segments: list[AdvertSegment]) -> list[AdvertSegment]:
         return sorted(segments, key=lambda s: s.start_seconds)
 
     def _validate_segments(
