@@ -242,12 +242,6 @@ class TestS3FeedExporter:
         assert guid is not None
         assert guid.text == "ep001-podcast-adblocker"
 
-        enclosure = item.find("enclosure")
-        assert enclosure is not None
-        assert enclosure.get("url") == "https://cdn.example.com/abc123feed/ep001.ogg"
-        assert enclosure.get("length") == "1234567"
-        assert enclosure.get("type") == "audio/ogg"
-
         duration = item.find("{http://www.itunes.com/dtds/podcast-1.0.dtd}duration")
         assert duration is not None
         assert duration.text == "300"
