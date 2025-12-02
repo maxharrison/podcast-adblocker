@@ -227,18 +227,8 @@ class S3FeedExporter(FeedExporter):
 
         channel = ET.SubElement(rss, "channel")
 
-        # atom_link = ET.SubElement(
-        #     channel,
-        #     "{http://www.w3.org/2005/Atom}link",
-        #     {
-        #         "href": feed_url,
-        #         "rel": "self",
-        #         "type": "application/rss+xml",
-        #     },
-        # )
-
         self._add_text_element(channel, "title", f"{feed_metadata.title} - Adblocked")
-        self._add_text_element(channel, "description", "")
+        self._add_text_element(channel, "description", feed_metadata.description)
         self._add_text_element(channel, "link", feed_metadata.link)
         self._add_text_element(channel, "language", feed_metadata.language)
 
@@ -248,24 +238,12 @@ class S3FeedExporter(FeedExporter):
         self._add_text_element(image, "title", f"{feed_metadata.title} - Adblocked")
         self._add_text_element(image, "link", feed_metadata.link)
 
-        # itunes_category = ET.SubElement(
-        #     channel,
-        #     "{http://www.itunes.com/dtds/podcast-1.0.dtd}category",
-        #     {"text": feed_metadata.category},
-        # )
 
         self._add_text_element(
             channel,
             "{http://www.itunes.com/dtds/podcast-1.0.dtd}explicit",
             feed_metadata.explicit,
         )
-
-        # # iTunes image element (for iTunes/Apple Podcasts)
-        # itunes_image = ET.SubElement(
-        #     channel,
-        #     "{http://www.itunes.com/dtds/podcast-1.0.dtd}image",
-        #     {"href": feed_metadata.image_url},
-        # )
 
         self._add_text_element(
             channel,
@@ -305,16 +283,6 @@ class S3FeedExporter(FeedExporter):
 
         self._add_text_element(item, "title", episode_metadata.title)
 
-        # enclosure = ET.SubElement(
-        #     item,
-        #     "enclosure",
-        #     {
-        #         "url": episode_url,
-        #         "length": str(audio_size_bytes),
-        #         "type": "audio/ogg",
-        #     },
-        # )
-
         modified_guid = f"{episode_metadata.guid}-podcast-adblocker"
         self._add_text_element(item, "guid", modified_guid)
 
@@ -322,7 +290,7 @@ class S3FeedExporter(FeedExporter):
             self._add_text_element(item, "link", episode_metadata.link)
 
         self._add_text_element(item, "pubDate", episode_metadata.publish_date)
-        self._add_text_element(item, "description", "")
+        self._add_text_element(item, "description", episode_metadata.description)
 
         self._add_text_element(
             item,
@@ -330,12 +298,6 @@ class S3FeedExporter(FeedExporter):
             str(duration_seconds),
         )
 
-        # if episode_metadata.image_url:
-        #     itunes_image = ET.SubElement(
-        #         item,
-        #         "{http://www.itunes.com/dtds/podcast-1.0.dtd}image",
-        #         {"href": episode_metadata.image_url},
-        #     )
 
         if episode_metadata.explicit:
             self._add_text_element(
