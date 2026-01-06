@@ -1,5 +1,3 @@
-NEXT: get deployments working, and running it in a container locally
-
 # Podcast Adblocker
 
 A Python application that downloads podcast episodes, transcribes them using Cloudflare's Whisper API, detects advertisements using LLMs, and removes them automatically. Processed episodes are uploaded to Cloudflare R2 with a clean RSS feed.
