@@ -2,6 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+Don't use sub-agents.
+
 ## Project Overview
 
 A uv Python application that downloads podcast episodes, transcribes them using Cloudflare's Whisper API, and processes the transcription with word-level timestamps. The goal is to enable ad detection and removal from podcasts.

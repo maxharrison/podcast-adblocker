@@ -1,8 +1,8 @@
 import pytest
 from io import BytesIO
 from pydub import AudioSegment
-from source.audio_editor import PydubAudioEditor
-from source.models import AdvertSegment
+from src.audio_editor import PydubAudioEditor
+from src.models import AdvertSegment
 
 
 @pytest.fixture

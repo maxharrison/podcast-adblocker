@@ -1,6 +1,6 @@
 import pytest
-from source.advert_detector import OpenAIGPTAdvertDetector
-from source.models import WordTimestamp, AdvertSegment
+from src.advert_detector import OpenAIGPTAdvertDetector
+from src.models import WordTimestamp, AdvertSegment
 
 
 class TestOpenAIGPTAdvertDetector:

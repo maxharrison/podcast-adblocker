@@ -1,6 +1,7 @@
 from typing import Protocol
 import xml.etree.ElementTree as ET
 from io import BytesIO
+import json
 from pydub import AudioSegment
 import aioboto3
 from .models import FeedMetadata, EpisodeMetadata
@@ -347,3 +348,4 @@ class S3FeedExporter(FeedExporter):
         """Helper to add text element to parent."""
         elem = ET.SubElement(parent, tag)
         elem.text = text
+
