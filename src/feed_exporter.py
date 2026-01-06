@@ -299,6 +299,11 @@ class S3FeedExporter(FeedExporter):
             str(duration_seconds),
         )
 
+        # Add enclosure element with audio file URL
+        enclosure = ET.SubElement(item, "enclosure")
+        enclosure.set("url", episode_url)
+        enclosure.set("length", str(audio_size_bytes))
+        enclosure.set("type", "audio/ogg")
 
         if episode_metadata.explicit:
             self._add_text_element(

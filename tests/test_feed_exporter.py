@@ -246,6 +246,13 @@ class TestS3FeedExporter:
         assert duration is not None
         assert duration.text == "300"
 
+        # Verify enclosure element is present with correct attributes
+        enclosure = item.find("enclosure")
+        assert enclosure is not None
+        assert enclosure.get("url") == "https://cdn.example.com/abc123feed/ep001.ogg"
+        assert enclosure.get("length") == "1234567"
+        assert enclosure.get("type") == "audio/ogg"
+
     def test_episode_exists(self, exporter):
         """Test episode existence detection."""
         root = ET.Element("rss")
