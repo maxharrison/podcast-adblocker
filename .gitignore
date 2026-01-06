@@ -1,5 +1,7 @@
 node_modules/
-
 output/
-
 .env
+.pytest_cache
+.venv
+__pycache__/
+.ruff_cache/

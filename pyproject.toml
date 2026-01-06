@@ -1,0 +1,45 @@
+[project]
+name = "podcast-adblocker"
+version = "0.1.0"
+description = ""
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "aioboto3>=13.3.0",
+    "audioop-lts>=0.2.1",
+    "feedparser>=6.0.11",
+    "httpx>=0.28.1",
+    "jiwer>=4.0.0",
+    "pydantic>=2.11.7",
+    "pydantic-ai>=1.2.1",
+    "pydub>=0.25.1",
+    "requests>=2.32.4",
+]
+
+[dependency-groups]
+dev = [
+    "basedpyright>=1.33.0",
+    "pytest>=8.4.1",
+    "pytest-asyncio>=1.1.0",
+    "respx>=0.22.0",
+    "ruff>=0.12.5",
+    "types-aioboto3>=15.5.0",
+]
+
+[tool.basedpyright]
+typeCheckingMode = "standard"
+# reportMissingTypeStubs = false
+# reportUnknownMemberType = "none"
+# reportUnknownParameterType = "none"
+# reportUnknownArgumentType = "none"
+# reportUnknownVariableType = "none"
+# reportUnnecessaryIsInstance = false
+# reportUnusedCallResult = false
+
+[tool.pytest.ini_options]
+filterwarnings = [
+    "ignore::DeprecationWarning:feedparser.*",
+]
+markers = [
+    "e2e: marks tests as end-to-end (deselect with '-m \"not e2e\"')",
+]
