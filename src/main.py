@@ -15,23 +15,30 @@ class PodcastProcessor:
         advert_detector,
         audio_editor,
         feed_exporter,
-        podcast_feed_url: str,
     ):
         self.podcast_downloader = podcast_downloader
         self.transcriber = transcriber
         self.advert_detector = advert_detector
         self.audio_editor = audio_editor
         self.feed_exporter = feed_exporter
-        self.podcast_feed_url = podcast_feed_url
 
-    async def run(self) -> str:
-        print("Downloading latest episode...")
+    async def process_podcast(self, podcast_url: str) -> str:
+        """Process a single podcast: download, transcribe, detect ads, remove ads, export."""
+        print(f"\n{'=' * 60}")
+        print(f"Processing podcast from URL: {podcast_url}")
+        print(f"{'=' * 60}")
+
+        print("\nDownloading latest episode...")
         (
             audio_buffer,
             feed_metadata,
             episode_metadata,
-        ) = await self.podcast_downloader.download_latest_episode(self.podcast_feed_url)
-        print("Podcast downloaded")
+        ) = await self.podcast_downloader.download_latest_episode(podcast_url)
+
+        # Auto-detect podcast name from feed metadata
+        podcast_name = feed_metadata.title
+        print(f"Podcast: {podcast_name}")
+        print("Episode downloaded")
 
         print("\nTranscribing podcast...")
         transcription = await self.transcriber.transcribe(audio_buffer)
@@ -47,12 +54,6 @@ class PodcastProcessor:
                 f"  Ad {i}: {ad.start_seconds:.2f}s - {ad.end_seconds:.2f}s ({ad.description})"
             )
 
-        # from .models import AdvertSegment
-        # advert_segments = [
-        #     AdvertSegment(start_seconds=5.0, end_seconds=10.0, description="Test Ad 1"),
-        #     AdvertSegment(start_seconds=20.0, end_seconds=30.0, description="Test Ad 2"),
-        # ]
-
         print("\nRemoving advertisement segments from audio...")
         advertisement_free_audio = self.audio_editor.remove_segments(
             audio_buffer, advert_segments
@@ -66,10 +67,19 @@ class PodcastProcessor:
             episode_metadata,
         )
 
+        print(f"\n✓ Completed: {podcast_name}")
         return episode_url
 
+async def main(podcast_url: str) -> str:
+    """
+    Process a single podcast from the given URL.
 
-async def main() -> str:
+    Args:
+        podcast_url: RSS feed URL of the podcast to process
+
+    Returns:
+        Public URL of the uploaded episode
+    """
     processor = PodcastProcessor(
         PodcastDownloader(),
         Transcriber(
@@ -87,12 +97,19 @@ async def main() -> str:
             bucket_name=os.environ["S3_BUCKET_NAME"],
             public_url=os.environ["S3_PUBLIC_URL"],
         ),
-        os.environ["PODCAST_URL"],
     )
 
-    episode_url = await processor.run()
+    episode_url = await processor.process_podcast(podcast_url)
     return episode_url
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    # Get podcast URL from environment variable
+    url = os.environ.get("PODCAST_URL")
+    if not url:
+        raise ValueError(
+            "PODCAST_URL environment variable is required. "
+            "Usage: PODCAST_URL=https://... python -m src.main"
+        )
+
+    asyncio.run(main(url))

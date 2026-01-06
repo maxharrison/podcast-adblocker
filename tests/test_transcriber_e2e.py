@@ -5,8 +5,8 @@
 
 # sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-# from source.transcriber import Transcriber
-# from source.models import WordTimestamp
+# from src.transcriber import Transcriber
+# from src.models import WordTimestamp
 # from tests.utils.transcription_accuracy import (
 #     calculate_word_accuracy,
 #     calculate_timing_accuracy,

@@ -1,7 +1,7 @@
 import re
 from typing import List, Tuple
 import jiwer
-from source.models import WordTimestamp
+from src.models import WordTimestamp
 
 
 def normalize_text(text: str) -> str:

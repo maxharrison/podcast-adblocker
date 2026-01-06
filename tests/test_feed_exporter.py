@@ -3,8 +3,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import xml.etree.ElementTree as ET
 from io import BytesIO
 from pydub.generators import Sine
-from source.feed_exporter import S3FeedExporter
-from source.models import FeedMetadata, EpisodeMetadata
+from src.feed_exporter import S3FeedExporter
+from src.models import FeedMetadata, EpisodeMetadata
 
 
 @pytest.fixture

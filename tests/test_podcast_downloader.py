@@ -6,8 +6,8 @@ import os
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from source.podcast_downloader import PodcastDownloader
-from source.models import FeedMetadata, EpisodeMetadata
+from src.podcast_downloader import PodcastDownloader
+from src.models import FeedMetadata, EpisodeMetadata
 
 
 def load_fixture(filename):
