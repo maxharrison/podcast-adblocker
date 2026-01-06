@@ -2,3 +2,11 @@ node_modules
 dist
 *.log
 .env
+.pytest_cache
+.venv
+__pycache__/
+tests/
+.git/
+.github/
+*.md
+.ruff_cache/
