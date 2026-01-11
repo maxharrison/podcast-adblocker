@@ -1,8 +1,11 @@
-name: Deploy
+name: Continuous Deployment
 
 on:
   workflow_dispatch:
-  push:
+  workflow_run:
+    workflows: ["Continuous Integration"]
+    types:
+      - completed
     branches:
       - main
 
@@ -11,34 +14,31 @@ env:
   ECR_REPOSITORY: podcast-adblocker
   ECR_REGISTRY: 437841102901.dkr.ecr.eu-west-2.amazonaws.com
   LAMBDA_FUNCTION_NAME: podcast-adblocker
+  IMAGE_TAG: ${{ github.ref_name }}
 
 jobs:
-  Deploy:
+  deployment:
     runs-on: ubuntu-latest
-    
+    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
+
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
-    
+
+    - name: Install Mise
+      uses: jdx/mise-action@v2
+      with:
+        version: latest
+
     - name: Configure AWS credentials
       uses: aws-actions/configure-aws-credentials@v4
       with:
         aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
         aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
         aws-region: ${{ env.AWS_REGION }}
-    
+
     - name: Login to Amazon ECR
-      id: login-ecr
       uses: aws-actions/amazon-ecr-login@v2
-    
-    - name: Build, tag, and push image to Amazon ECR
-      run: |
-        docker build -t $ECR_REPOSITORY:${{ github.ref_name }} .
-        docker tag $ECR_REPOSITORY:${{ github.ref_name }} $ECR_REGISTRY/$ECR_REPOSITORY:${{ github.ref_name }}
-        docker push $ECR_REGISTRY/$ECR_REPOSITORY:${{ github.ref_name }}
-    
-    - name: Update Lambda function
-      run: |
-        aws lambda update-function-code \
-          --function-name $LAMBDA_FUNCTION_NAME \
-          --image-uri $ECR_REGISTRY/$ECR_REPOSITORY:${{ github.ref_name }}
+
+    - name: Deploy to AWS Lambda
+      run: mise run deploy
