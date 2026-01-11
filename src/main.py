@@ -46,7 +46,7 @@ class PodcastProcessor:
         )
 
         if exists:
-            print(f"✓ Episode already processed, skipping")
+            print("✓ Episode already processed, skipping")
             episode_key = f"{feed_metadata.guid}/{episode_metadata.guid}.ogg"
             return f"{self.feed_exporter.public_url}/{episode_key}"
 
@@ -85,6 +85,7 @@ class PodcastProcessor:
 
         print(f"\n✓ Completed: {podcast_name}")
         return episode_url
+
 
 async def main(podcast_url: str) -> str:
     """

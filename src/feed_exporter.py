@@ -1,7 +1,6 @@
 from typing import Protocol
 import xml.etree.ElementTree as ET
 from io import BytesIO
-import json
 from pydub import AudioSegment
 import aioboto3
 from .models import FeedMetadata, EpisodeMetadata
@@ -270,7 +269,6 @@ class S3FeedExporter(FeedExporter):
         self._add_text_element(image, "title", f"{feed_metadata.title} - Adblocked")
         self._add_text_element(image, "link", feed_metadata.link)
 
-
         self._add_text_element(
             channel,
             "{http://www.itunes.com/dtds/podcast-1.0.dtd}explicit",
@@ -384,4 +382,3 @@ class S3FeedExporter(FeedExporter):
         """Helper to add text element to parent."""
         elem = ET.SubElement(parent, tag)
         elem.text = text
-

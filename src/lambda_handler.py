@@ -31,9 +31,9 @@ def lambda_handler(event, context):
         if not isinstance(podcast_url, str) or not podcast_url.startswith("http"):
             return {
                 "statusCode": 400,
-                "body": json.dumps({
-                    "error": "Invalid podcast_url: must be a valid HTTP(S) URL"
-                }),
+                "body": json.dumps(
+                    {"error": "Invalid podcast_url: must be a valid HTTP(S) URL"}
+                ),
             }
 
         # Process the single podcast
@@ -41,11 +41,13 @@ def lambda_handler(event, context):
 
         return {
             "statusCode": 200,
-            "body": json.dumps({
-                "message": "Podcast processed successfully",
-                "episode_url": episode_url,
-                "podcast_url": podcast_url,
-            }),
+            "body": json.dumps(
+                {
+                    "message": "Podcast processed successfully",
+                    "episode_url": episode_url,
+                    "podcast_url": podcast_url,
+                }
+            ),
         }
     except Exception as e:
         print(
@@ -53,5 +55,7 @@ def lambda_handler(event, context):
         )
         return {
             "statusCode": 500,
-            "body": json.dumps({"error": str(e), "podcast_url": event.get("podcast_url")}),
+            "body": json.dumps(
+                {"error": str(e), "podcast_url": event.get("podcast_url")}
+            ),
         }
