@@ -8,26 +8,27 @@ Don't use sub-agents.
 
 A uv Python application that downloads podcast episodes, transcribes them using Cloudflare's Whisper API, and processes the transcription with word-level timestamps. The goal is to enable ad detection and removal from podcasts.
 
-When running anything in Python, always use `uv`, either directly such as `uv run pytest` or indirectly through the makefile `make test`.
+When running anything in Python, always use `mise` tasks. Use `mise run <task>` for running tasks defined in `mise.toml`, or directly use `uv run` for specific commands not covered by tasks.
 
 ## Development Commands
 
 ### Setup
 ```bash
-# Install dependencies using uv
-uv sync
+# Install tools (Python 3.13, uv) and dependencies
+mise install
+mise run install
 ```
 
 ### Testing
 ```bash
-# Run all tests
-uv run pytest
+# Run all tests (excluding e2e)
+mise run test
 
-# Run unit tests only (exclude e2e tests)
-uv run pytest -m "not e2e"
+# Run all tests including e2e
+mise run test:all
 
-# Run e2e tests (requires API credentials)
-uv run pytest -m e2e
+# Run e2e tests only (requires API credentials)
+mise run e2e
 
 # Run specific test file
 uv run pytest tests/test_transcriber.py
@@ -39,10 +40,24 @@ uv run pytest -v
 uv run pytest tests/test_transcriber.py::TestTranscriber::test_transcribe_cloudflare_whisper_success
 ```
 
-### Linting
+### Linting & Type Checking
 ```bash
-make lint
+mise run lint       # Lint and format with ruff
+mise run typecheck  # Type check with basedpyright
+mise run check      # Run both lint and typecheck
 ```
+
+### Running the Application
+```bash
+# Direct execution
+PODCAST_URL=https://example.com/feed.xml mise run run
+
+# Container execution (Lambda simulation)
+PODCAST_URL=https://example.com/feed.xml mise run container:run
+```
+
+### Available Tasks
+View all tasks: `mise tasks`
 
 ## Architecture
 

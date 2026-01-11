@@ -15,13 +15,33 @@ A Python application that downloads podcast episodes, transcribes them using Clo
 
 ## Setup
 
-### 1. Install Dependencies
+### 1. Install Mise
 
 ```bash
-uv sync
+curl https://mise.run | sh
 ```
 
-### 2. Configure Environment Variables
+Then activate it in your shell:
+```bash
+# For bash
+echo 'eval "$(~/.local/bin/mise activate bash)"' >> ~/.bashrc
+source ~/.bashrc
+
+# For zsh
+echo 'eval "$(~/.local/bin/mise activate zsh)"' >> ~/.zshrc
+source ~/.zshrc
+```
+
+### 2. Install Dependencies
+
+Mise will automatically install Python 3.13 and uv, then install project dependencies:
+
+```bash
+mise install
+mise run install
+```
+
+### 3. Configure Environment Variables
 
 Create a `.env` file with the following variables:
 
@@ -42,7 +62,7 @@ S3_BUCKET_NAME=your_bucket_name
 S3_PUBLIC_URL=https://your-public-url.r2.dev
 ```
 
-### 3. Set Up EventBridge Scheduling (for AWS deployment)
+### 4. Set Up EventBridge Scheduling (for AWS deployment)
 
 For each podcast you want to process, create an EventBridge rule:
 
@@ -64,12 +84,7 @@ For each podcast you want to process, create an EventBridge rule:
 ### Option 1: Direct Python Execution
 
 ```bash
-make run PODCAST_URL=https://example.com/podcast-feed.xml
-```
-
-Or directly:
-```bash
-PODCAST_URL=https://example.com/podcast-feed.xml uv run python -m src.main
+PODCAST_URL=https://example.com/podcast-feed.xml mise run run
 ```
 
 ### Option 2: Podman (Lambda Container)
@@ -77,7 +92,7 @@ PODCAST_URL=https://example.com/podcast-feed.xml uv run python -m src.main
 Test the Lambda container locally:
 
 ```bash
-make run-container PODCAST_URL=https://example.com/podcast-feed.xml
+PODCAST_URL=https://example.com/podcast-feed.xml mise run container:run
 ```
 
 This will automatically:
@@ -88,14 +103,32 @@ This will automatically:
 5. Display the results
 6. Stop and clean up the container
 
+## Available Tasks
+
+View all available tasks:
+```bash
+mise tasks
+```
+
+Common tasks:
+```bash
+mise run install        # Install dependencies
+mise run test           # Run tests (excluding e2e)
+mise run test:all       # Run all tests including e2e
+mise run e2e            # Run e2e tests only
+mise run lint           # Lint and format code
+mise run typecheck      # Type check with basedpyright
+mise run check          # Run both lint and typecheck
+```
+
 ## Testing
 
 ```bash
 # Run all tests (excluding e2e)
-uv run pytest -m "not e2e"
+mise run test
 
 # Run with e2e tests (requires API credentials)
-uv run pytest
+mise run test:all
 
 # Run specific test file
 uv run pytest tests/test_transcriber.py
