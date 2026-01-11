@@ -52,6 +52,7 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
 
     env:
+      CONTAINER_TOOL: docker
       AWS_REGION: eu-west-2
       ECR_REPOSITORY: podcast-adblocker
       ECR_REGISTRY: 437841102901.dkr.ecr.eu-west-2.amazonaws.com

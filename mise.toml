@@ -116,31 +116,34 @@ podman rm podcast-adblocker-test >/dev/null 2>&1 || true
 [tasks."deploy:build"]
 description = "Build Docker image for deployment"
 run = '''
+CONTAINER_TOOL=${CONTAINER_TOOL:-podman}
 IMAGE_TAG=${IMAGE_TAG:-latest}
 ECR_REPOSITORY=${ECR_REPOSITORY:-podcast-adblocker}
 echo "Building Docker image: $ECR_REPOSITORY:$IMAGE_TAG"
-docker build -t $ECR_REPOSITORY:$IMAGE_TAG .
+$CONTAINER_TOOL build -t $ECR_REPOSITORY:$IMAGE_TAG .
 '''
 
 [tasks."deploy:tag"]
 description = "Tag Docker image for ECR"
 run = '''
+CONTAINER_TOOL=${CONTAINER_TOOL:-podman}
 IMAGE_TAG=${IMAGE_TAG:-latest}
 ECR_REPOSITORY=${ECR_REPOSITORY:-podcast-adblocker}
 ECR_REGISTRY=${ECR_REGISTRY:-437841102901.dkr.ecr.eu-west-2.amazonaws.com}
 echo "Tagging image for ECR: $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
-docker tag $ECR_REPOSITORY:$IMAGE_TAG $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+$CONTAINER_TOOL tag $ECR_REPOSITORY:$IMAGE_TAG $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
 '''
 depends = ["deploy:build"]
 
 [tasks."deploy:push"]
 description = "Push Docker image to ECR"
 run = '''
+CONTAINER_TOOL=${CONTAINER_TOOL:-podman}
 IMAGE_TAG=${IMAGE_TAG:-latest}
 ECR_REPOSITORY=${ECR_REPOSITORY:-podcast-adblocker}
 ECR_REGISTRY=${ECR_REGISTRY:-437841102901.dkr.ecr.eu-west-2.amazonaws.com}
 echo "Pushing image to ECR: $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
-docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+$CONTAINER_TOOL push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
 '''
 depends = ["deploy:tag"]
 
