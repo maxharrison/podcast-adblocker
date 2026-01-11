@@ -34,9 +34,11 @@ mise run e2e         # E2E only
 uv run pytest path/to/test.py -v  # Specific test
 
 # Quality
-mise run lint        # Ruff format
+mise run lint        # Ruff format (auto-fix)
+mise run lint:check  # Check only (CI mode, fails if issues)
 mise run typecheck   # Basedpyright
-mise run check       # Both
+mise run check       # Lint + typecheck
+mise run check:ci    # Check mode (for CI)
 
 # View all
 mise tasks
@@ -75,7 +77,7 @@ RSS → get_latest_episode_metadata() → check_episode_exists() → download_au
 
 ## CI/CD
 
-- **CI** (`.github/workflows/ci.yml`): PRs + main pushes → `mise run install/lint/typecheck/test`
+- **CI** (`.github/workflows/ci.yml`): PRs + main pushes → `mise run install/check:ci/test`
 - **CD** (`.github/workflows/cd.yml`): After CI succeeds → `mise run deploy` (build, tag, push, update Lambda)
 
 All logic in `mise.toml` - test locally before CI.

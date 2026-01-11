@@ -20,11 +20,8 @@ jobs:
     - name: Install dependencies
       run: mise run install
 
-    - name: Run linter
-      run: mise run lint
-
-    - name: Run type checker
-      run: mise run typecheck
+    - name: Run lint check and typecheck
+      run: mise run check:ci
 
     - name: Run tests
       run: mise run test

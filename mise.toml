@@ -35,8 +35,12 @@ description = "Run e2e tests only"
 run = "uv run pytest -m e2e -vv -s"
 
 [tasks.lint]
-description = "Lint and format code with ruff"
+description = "Lint and format code with ruff (auto-fix)"
 run = "uv run ruff check --fix . && uv run ruff format ."
+
+[tasks."lint:check"]
+description = "Check linting without fixing (for CI)"
+run = "uv run ruff check . && uv run ruff format --check ."
 
 [tasks.typecheck]
 description = "Type check with basedpyright"
@@ -45,6 +49,10 @@ run = "uv run basedpyright ."
 [tasks.check]
 description = "Run lint and typecheck"
 depends = ["lint", "typecheck"]
+
+[tasks."check:ci"]
+description = "Run lint check and typecheck (for CI)"
+depends = ["lint:check", "typecheck"]
 
 [tasks."container:build"]
 description = "Build the Lambda container image"
