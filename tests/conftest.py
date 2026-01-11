@@ -1,6 +1,7 @@
 """Test configuration and fixtures."""
+
 import pytest
-from unittest.mock import Mock, MagicMock
+from unittest.mock import MagicMock
 from io import BytesIO
 
 
@@ -36,8 +37,8 @@ def mock_pydub(monkeypatch):
         def export(self, out_f, format=None):
             """Mock export - just write some fake data."""
             # Write duration as 4 bytes + some padding
-            duration_bytes = self._duration_ms.to_bytes(4, 'little')
-            fake_audio = duration_bytes + b'\x00' * 100
+            duration_bytes = self._duration_ms.to_bytes(4, "little")
+            fake_audio = duration_bytes + b"\x00" * 100
             out_f.write(fake_audio)
             return out_f
 
@@ -53,26 +54,25 @@ def mock_pydub(monkeypatch):
                 data = file.read()
                 # Extract duration from first 4 bytes
                 if len(data) >= 4:
-                    duration_ms = int.from_bytes(data[:4], 'little')
+                    duration_ms = int.from_bytes(data[:4], "little")
                     return MockAudioSegment(data, duration_ms)
             return MockAudioSegment(b"", 1000)
 
     # Patch pydub.AudioSegment
     import sys
-    from unittest.mock import MagicMock
 
     # Create mock pydub module
     mock_pydub_module = MagicMock()
     mock_pydub_module.AudioSegment = MockAudioSegment
 
     # Patch it in sys.modules
-    sys.modules['pydub'] = mock_pydub_module
-    sys.modules['pydub.generators'] = MagicMock()
+    sys.modules["pydub"] = mock_pydub_module
+    sys.modules["pydub.generators"] = MagicMock()
 
     yield
 
     # Cleanup
-    if 'pydub' in sys.modules:
-        del sys.modules['pydub']
-    if 'pydub.generators' in sys.modules:
-        del sys.modules['pydub.generators']
+    if "pydub" in sys.modules:
+        del sys.modules["pydub"]
+    if "pydub.generators" in sys.modules:
+        del sys.modules["pydub.generators"]
