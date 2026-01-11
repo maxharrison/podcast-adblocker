@@ -3,7 +3,7 @@ FROM public.ecr.aws/lambda/python:3.13
 
 # Install system dependencies (ffmpeg for pydub)
 # Enable EPEL and install ffmpeg
-RUN dnf install -y https://dl.fedoraproject.org/pub/epel/epel-release-latest-9.noarch.rpm && \
+RUN dnf install -y epel-release && \
     dnf install -y ffmpeg && \
     dnf clean all
 
