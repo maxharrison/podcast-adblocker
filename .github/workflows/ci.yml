@@ -30,6 +30,9 @@ jobs:
         restore-keys: |
           uv-${{ runner.os }}-
 
+    - name: Install system dependencies
+      run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
     - name: Install dependencies
       run: mise run install
 

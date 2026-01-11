@@ -3,13 +3,12 @@
 ## Setup
 
 ```bash
+# Install ffmpeg (required for pydub)
+sudo apt-get install ffmpeg  # Ubuntu/Debian
+# OR: brew install ffmpeg     # macOS
+
 # Install dependencies
 mise install && mise run install
-
-# Note: ffmpeg is only needed for running the app, not for tests
-# Install ffmpeg if you want to run the app locally:
-# sudo apt-get install ffmpeg  # Ubuntu/Debian
-# brew install ffmpeg           # macOS
 ```
 
 **Environment variables** (`.env`):
