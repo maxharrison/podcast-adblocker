@@ -1,5 +1,6 @@
 import os
 import asyncio
+from .config import get_secrets
 from .podcast_downloader import PodcastDownloader
 from .transcriber import Transcriber
 from .advert_detector import OpenAIGPTAdvertDetector
@@ -97,22 +98,24 @@ async def main(podcast_url: str) -> str:
     Returns:
         Public URL of the uploaded episode
     """
+    secrets = get_secrets()
+
     processor = PodcastProcessor(
         PodcastDownloader(),
         Transcriber(
-            os.environ["CLOUDFLARE_ACCOUNT_ID"],
-            os.environ["CLOUDFLARE_API_TOKEN"],
+            secrets["CLOUDFLARE_ACCOUNT_ID"],
+            secrets["CLOUDFLARE_API_TOKEN"],
         ),
         OpenAIGPTAdvertDetector(
-            api_key=os.environ["OPENAI_API_KEY"],
+            api_key=secrets["OPENAI_API_KEY"],
         ),
         PydubAudioEditor(),
         S3FeedExporter(
-            endpoint_url=os.environ["S3_ENDPOINT"],
-            access_key_id=os.environ["S3_ACCESS_KEY_ID"],
-            secret_access_key=os.environ["S3_SECRET_ACCESS_KEY"],
-            bucket_name=os.environ["S3_BUCKET_NAME"],
-            public_url=os.environ["S3_PUBLIC_URL"],
+            endpoint_url=secrets["S3_ENDPOINT"],
+            access_key_id=secrets["S3_ACCESS_KEY_ID"],
+            secret_access_key=secrets["S3_SECRET_ACCESS_KEY"],
+            bucket_name=secrets["S3_BUCKET_NAME"],
+            public_url=secrets["S3_PUBLIC_URL"],
         ),
     )
 

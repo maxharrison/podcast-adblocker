@@ -48,6 +48,59 @@ mise run check:ci    # Check mode (for CI)
 mise tasks
 ```
 
+## SAM Development
+
+### SAM Commands
+
+```bash
+# Validate SAM template
+mise run sam:validate
+
+# Build SAM application
+mise run sam:build
+
+# Deploy to AWS
+mise run sam:deploy
+
+# Setup secrets
+mise run sam:setup-secrets
+
+# Local invoke (requires env.json)
+PODCAST_URL=https://... mise run sam:local:invoke
+```
+
+### Infrastructure as Code
+
+The Lambda infrastructure is defined in `template.yaml` using AWS SAM:
+- Lambda function with container image
+- ECR repository
+- EventBridge scheduling rules
+- IAM permissions
+- Secrets Manager integration
+
+**Secrets Management:**
+- All credentials stored in AWS Secrets Manager
+- Lambda retrieves secrets at runtime via `src/config.py`
+- Local development falls back to `.env` file
+- Use `mise run sam:setup-secrets` to create/update secrets
+
+**Adding New Podcasts:**
+1. Edit `template.yaml`
+2. Add new EventBridge rule with podcast URL
+3. Add corresponding Lambda permission
+4. Deploy: `mise run sam:deploy`
+
+**Testing SAM Deployment:**
+```bash
+# Validate template
+mise run sam:validate
+
+# Local testing (requires env.json with credentials)
+# Copy env.json.example to env.json and fill in values
+sam build
+echo '{"podcast_url":"https://..."}' | sam local invoke PodcastAdblockerFunction --env-vars env.json
+```
+
 ## Architecture
 
 **Components** (`src/`):
@@ -91,9 +144,11 @@ Single workflow (`.github/workflows/main.yml`):
 **Deploy job** - Only runs on main branch after tests pass:
 - `needs: test` - Waits for tests to succeed
 - `if: github.ref == 'refs/heads/main'` - Only deploys from main
-- Runs `mise run deploy` (build, tag, push, update Lambda)
+- Installs AWS SAM CLI
+- Runs `sam build` (builds container image)
+- Runs `sam deploy` (deploys to AWS CloudFormation)
 
-All logic in `mise.toml` - test locally before CI.
+The deploy job uses SAM to manage all infrastructure (Lambda, ECR, EventBridge, IAM roles).
 
 ## Constants
 

@@ -112,55 +112,49 @@ podman stop podcast-adblocker-test >/dev/null 2>&1 || true
 podman rm podcast-adblocker-test >/dev/null 2>&1 || true
 '''
 
-# Deployment tasks (for CI/CD)
-[tasks."deploy:build"]
-description = "Build Docker image for deployment"
+# SAM tasks
+[tasks."sam:validate"]
+description = "Validate SAM template"
+run = "sam validate"
+
+[tasks."sam:build"]
+description = "Build SAM application"
 run = '''
-CONTAINER_TOOL=${CONTAINER_TOOL:-podman}
-IMAGE_TAG=${IMAGE_TAG:-latest}
-ECR_REPOSITORY=${ECR_REPOSITORY:-podcast-adblocker}
-echo "Building Docker image: $ECR_REPOSITORY:$IMAGE_TAG"
-$CONTAINER_TOOL build -t $ECR_REPOSITORY:$IMAGE_TAG .
+# Start podman socket if not running
+systemctl --user start podman.socket
+
+# Use podman socket as docker host
+export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock
+
+# Build with SAM
+sam build
 '''
 
-[tasks."deploy:tag"]
-description = "Tag Docker image for ECR"
+[tasks."sam:deploy"]
+description = "Deploy SAM application"
 run = '''
-CONTAINER_TOOL=${CONTAINER_TOOL:-podman}
-IMAGE_TAG=${IMAGE_TAG:-latest}
-ECR_REPOSITORY=${ECR_REPOSITORY:-podcast-adblocker}
-ECR_REGISTRY=${ECR_REGISTRY:-437841102901.dkr.ecr.eu-west-2.amazonaws.com}
-echo "Tagging image for ECR: $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
-$CONTAINER_TOOL tag $ECR_REPOSITORY:$IMAGE_TAG $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
-'''
-depends = ["deploy:build"]
+# Ensure podman socket is running
+systemctl --user start podman.socket
 
-[tasks."deploy:push"]
-description = "Push Docker image to ECR"
+# Use podman socket as docker host
+export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock
+
+# Deploy with SAM (with increased timeout for image push)
+AWS_CLIENT_TIMEOUT=300 sam deploy
+'''
+depends = ["sam:build"]
+
+[tasks."sam:setup-secrets"]
+description = "Setup AWS Secrets Manager secret"
+run = "bash scripts/setup-secrets.sh"
+
+[tasks."sam:local:invoke"]
+description = "Invoke Lambda locally with SAM (requires PODCAST_URL env var)"
 run = '''
-CONTAINER_TOOL=${CONTAINER_TOOL:-podman}
-IMAGE_TAG=${IMAGE_TAG:-latest}
-ECR_REPOSITORY=${ECR_REPOSITORY:-podcast-adblocker}
-ECR_REGISTRY=${ECR_REGISTRY:-437841102901.dkr.ecr.eu-west-2.amazonaws.com}
-echo "Pushing image to ECR: $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
-$CONTAINER_TOOL push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+if [ -z "$PODCAST_URL" ]; then
+  echo "Error: PODCAST_URL is required"
+  exit 1
+fi
+sam build
+echo "{\"podcast_url\": \"$PODCAST_URL\"}" | sam local invoke PodcastAdblockerFunction --env-vars env.json
 '''
-depends = ["deploy:tag"]
-
-[tasks."deploy:update-lambda"]
-description = "Update Lambda function with new image"
-run = '''
-IMAGE_TAG=${IMAGE_TAG:-latest}
-ECR_REPOSITORY=${ECR_REPOSITORY:-podcast-adblocker}
-ECR_REGISTRY=${ECR_REGISTRY:-437841102901.dkr.ecr.eu-west-2.amazonaws.com}
-LAMBDA_FUNCTION_NAME=${LAMBDA_FUNCTION_NAME:-podcast-adblocker}
-echo "Updating Lambda function: $LAMBDA_FUNCTION_NAME"
-aws lambda update-function-code \
-  --function-name $LAMBDA_FUNCTION_NAME \
-  --image-uri $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
-'''
-depends = ["deploy:push"]
-
-[tasks.deploy]
-description = "Full deployment: build, tag, push, and update Lambda"
-depends = ["deploy:update-lambda"]
