@@ -52,21 +52,20 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
 
     env:
-      CONTAINER_TOOL: docker
       AWS_REGION: eu-west-2
-      ECR_REPOSITORY: podcast-adblocker
-      ECR_REGISTRY: 437841102901.dkr.ecr.eu-west-2.amazonaws.com
-      LAMBDA_FUNCTION_NAME: podcast-adblocker
-      IMAGE_TAG: ${{ github.ref_name }}
+      SAM_CLI_TELEMETRY: 0
 
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
 
-    - name: Install Mise
-      uses: jdx/mise-action@v2
+    - name: Set up Python
+      uses: actions/setup-python@v5
       with:
-        cache: true
+        python-version: '3.13'
+
+    - name: Install AWS SAM CLI
+      run: pip install aws-sam-cli
 
     - name: Configure AWS credentials
       uses: aws-actions/configure-aws-credentials@v4
@@ -75,8 +74,8 @@ jobs:
         aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
         aws-region: ${{ env.AWS_REGION }}
 
-    - name: Login to Amazon ECR
-      uses: aws-actions/amazon-ecr-login@v2
+    - name: Build SAM application
+      run: sam build
 
-    - name: Deploy to AWS Lambda
-      run: mise run deploy
+    - name: Deploy SAM application
+      run: sam deploy --no-confirm-changeset --no-fail-on-empty-changeset

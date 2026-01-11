@@ -1,7 +1,11 @@
 node_modules/
 output/
 .env
+env.json
 .pytest_cache
 .venv
 __pycache__/
 .ruff_cache/
+
+# SAM build artifacts
+.aws-sam/

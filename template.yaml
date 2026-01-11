@@ -1,0 +1,133 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Podcast Adblocker - Automated podcast ad removal using AI
+
+Parameters:
+  SecretsArn:
+    Type: String
+    Description: ARN of the Secrets Manager secret containing all credentials
+
+Globals:
+  Function:
+    Timeout: 900
+    MemorySize: 3072
+    EphemeralStorage:
+      Size: 512
+    Environment:
+      Variables:
+        SECRETS_ARN: !Ref SecretsArn
+
+Resources:
+  # ECR Repository
+  PodcastAdblockerRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: podcast-adblocker
+      ImageScanningConfiguration:
+        ScanOnPush: true
+      LifecyclePolicy:
+        LifecyclePolicyText: |
+          {
+            "rules": [
+              {
+                "rulePriority": 1,
+                "description": "Keep last 5 images",
+                "selection": {
+                  "tagStatus": "any",
+                  "countType": "imageCountMoreThan",
+                  "countNumber": 5
+                },
+                "action": {
+                  "type": "expire"
+                }
+              }
+            ]
+          }
+
+  # Lambda Function
+  PodcastAdblockerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: podcast-adblocker
+      PackageType: Image
+      Architectures:
+        - x86_64
+      Policies:
+        - CloudWatchLambdaInsightsExecutionRolePolicy
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - secretsmanager:GetSecretValue
+              Resource: !Ref SecretsArn
+    Metadata:
+      Dockerfile: Dockerfile
+      DockerContext: .
+      DockerTag: latest
+
+  # EventBridge Rule for Podcast 1 - Example Podcast (The Daily)
+  # Update this with your actual podcast URLs
+  ExamplePodcast1Rule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: podcast-adblocker-daily
+      Description: Process The Daily podcast daily
+      ScheduleExpression: rate(1 day)
+      State: ENABLED
+      Targets:
+        - Arn: !GetAtt PodcastAdblockerFunction.Arn
+          Id: DailyPodcastTarget
+          Input: |
+            {
+              "podcast_url": "https://feeds.simplecast.com/54nAGcIl"
+            }
+
+  ExamplePodcast1RulePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref PodcastAdblockerFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt ExamplePodcast1Rule.Arn
+
+  # EventBridge Rule for Podcast 2 - Add your second podcast here
+  # Uncomment and update the URL below to add more podcasts
+  # ExamplePodcast2Rule:
+  #   Type: AWS::Events::Rule
+  #   Properties:
+  #     Name: podcast-adblocker-podcast2
+  #     Description: Process second podcast daily
+  #     ScheduleExpression: rate(1 day)
+  #     State: ENABLED
+  #     Targets:
+  #       - Arn: !GetAtt PodcastAdblockerFunction.Arn
+  #         Id: Podcast2Target
+  #         Input: |
+  #           {
+  #             "podcast_url": "https://example.com/feed.xml"
+  #           }
+
+  # ExamplePodcast2RulePermission:
+  #   Type: AWS::Lambda::Permission
+  #   Properties:
+  #     FunctionName: !Ref PodcastAdblockerFunction
+  #     Action: lambda:InvokeFunction
+  #     Principal: events.amazonaws.com
+  #     SourceArn: !GetAtt ExamplePodcast2Rule.Arn
+
+Outputs:
+  FunctionArn:
+    Description: ARN of the Lambda function
+    Value: !GetAtt PodcastAdblockerFunction.Arn
+    Export:
+      Name: !Sub ${AWS::StackName}-FunctionArn
+
+  FunctionName:
+    Description: Name of the Lambda function
+    Value: !Ref PodcastAdblockerFunction
+
+  RepositoryUri:
+    Description: URI of the ECR repository
+    Value: !GetAtt PodcastAdblockerRepository.RepositoryUri
+    Export:
+      Name: !Sub ${AWS::StackName}-RepositoryUri

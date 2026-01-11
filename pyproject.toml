@@ -7,6 +7,7 @@ requires-python = ">=3.13,<3.14"
 dependencies = [
     "aioboto3>=13.3.0",
     "audioop-lts>=0.2.1",
+    "boto3>=1.35.0",
     "feedparser>=6.0.11",
     "httpx>=0.28.1",
     "jiwer>=4.0.0",
