@@ -3,9 +3,9 @@
 ## Setup
 
 ```bash
-# Install system dependencies (required for pydub)
-# Ubuntu/Debian:
-sudo apt-get install ffmpeg
+# Install ffmpeg (required for pydub)
+sudo apt-get install ffmpeg  # Ubuntu/Debian
+# OR: brew install ffmpeg     # macOS
 
 # Install project dependencies
 mise install && mise run install

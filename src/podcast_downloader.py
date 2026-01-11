@@ -99,7 +99,11 @@ class PodcastDownloader:
         Returns:
             Tuple of (audio_bytes, FeedMetadata, EpisodeMetadata)
         """
-        feed_metadata, episode_metadata, audio_url = await self.get_latest_episode_metadata(url)
+        (
+            feed_metadata,
+            episode_metadata,
+            audio_url,
+        ) = await self.get_latest_episode_metadata(url)
 
         print(f"Audio URL: {audio_url}")
 

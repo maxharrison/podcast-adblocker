@@ -252,9 +252,11 @@ Learn more about your ad choices. Visit podcastchoices.com/adchoices""",
             )
         )
 
-        feed_metadata, episode_metadata, returned_audio_url = (
-            await downloader.get_latest_episode_metadata("https://example.com/rss")
-        )
+        (
+            feed_metadata,
+            episode_metadata,
+            returned_audio_url,
+        ) = await downloader.get_latest_episode_metadata("https://example.com/rss")
 
         # Verify metadata extracted correctly
         assert feed_metadata.title == expected_feed.title
