@@ -211,3 +211,64 @@ Learn more about your ad choices. Visit podcastchoices.com/adchoices""",
         assert episode_metadata.title == expected_episode.title
         assert episode_metadata.guid == expected_episode.guid
         assert episode_metadata.publish_date == expected_episode.publish_date
+
+    @pytest.mark.parametrize(
+        "fixture_file,expected_feed,expected_episode,audio_url",
+        [
+            (
+                "darknet-diaries.xml",
+                FeedMetadata(
+                    title="Darknet Diaries",
+                    description="""Explore true stories of the dark side of the Internet with host Jack Rhysider as he takes you on a journey through the chilling world of hacking, data breaches, and cyber crime.\n\n¿Hablas español? Escucha en español aquí ➔ <a href="https://darknetdiaries.com/es/">https://darknetdiaries.com/es/</a>""",
+                    language="en-us",
+                    image_url="https://f.prxu.org/7057/images/68ff605a-20f3-437f-9ba9-2d17316724b1/uploads_2F1562951997273-pdd2keiryql-99f75240ab90a579e25720d85d3057b2_2Fdarknet-diaries-rss.jpg",
+                    author="Jack Rhysider (podcast@darknetdiaries.com)",
+                    guid="157a72a2d301d759",
+                    link="https://darknetdiaries.com",
+                ),
+                EpisodeMetadata(
+                    title="161: mg",
+                    guid="prx_7057_4c3a915a-797a-490f-b55e-385512c3ef61",
+                    publish_date="Tue, 15 Jul 2025 07:00:00 -0000",
+                    description="""<p>In this episode we talk with mg (<a href="https://x.com/_MG_"><strong>https://x.com/</strong><strong><em>MG</em></strong></a>), the brilliant (and notorious) hacker and hardware engineer behind the OMG Cable. A seemingly ordinary USB cable with extraordinary offensive capabilities.</p><p>Learn more about mg at: <a href="https://o.mg.lol/"><strong>o.mg.lol</strong></a></p><h3>Sponsors</h3><p>Support for this show comes from <a href="https://www.threatlocker.com/"><strong>ThreatLocker®</strong></a>. ThreatLocker® is a Zero Trust Endpoint Protection Platform that strengthens your infrastructure from the ground up. With ThreatLocker® Allowlisting and Ringfencing™, you gain a more secure approach to blocking exploits of known and unknown vulnerabilities. ThreatLocker® provides Zero Trust control at the kernel level that enables you to allow everything you need and block everything else, including ransomware! Learn more at <a href="https://www.threatlocker.com/"><strong>www.threatlocker.com</strong></a>.</p><p>Support for this show comes from <a href="https://axonius.com/darknet"><strong>Axonius</strong></a>. Axonius transforms asset intelligence into intelligent action. With the Axonius Asset Cloud, customers preemptively tackle high-risk and hard-to-spot threat exposures, misconfigurations, and overspending. The integrated platform brings together data from every system in an organization's IT infrastructure to optimize mission-critical risk, performance, and cost measures via actionable intelligence. Covering cyber assets, software, SaaS applications, identities, vulnerabilities, infrastructure, and more, Axonius is the one place to go for Security, IT, and GRC teams to continuously drive actionability across the organization. Bring truth to action with Axonius. Learn more at <a href="https://axonius.com/"><strong>axonius.com</strong></a>.</p>""",
+                ),
+                "https://www.podtrac.com/pts/redirect.mp3/dovetail.prxu.org/7057/4c3a915a-797a-490f-b55e-385512c3ef61/darknet-diaries-ep161-mg.mp3",
+            ),
+        ],
+    )
+    @respx.mock
+    async def test_get_latest_episode_metadata(
+        self, fixture_file, expected_feed, expected_episode, audio_url
+    ):
+        """Test fetching RSS metadata without downloading audio."""
+        downloader = PodcastDownloader()
+        xml_content = load_fixture(fixture_file)
+
+        respx.get("https://example.com/rss").mock(
+            return_value=httpx.Response(
+                200,
+                text=xml_content,
+                headers={"content-type": "application/rss+xml"},
+            )
+        )
+
+        feed_metadata, episode_metadata, returned_audio_url = (
+            await downloader.get_latest_episode_metadata("https://example.com/rss")
+        )
+
+        # Verify metadata extracted correctly
+        assert feed_metadata.title == expected_feed.title
+        assert feed_metadata.language == expected_feed.language
+        assert feed_metadata.image_url == expected_feed.image_url
+        assert feed_metadata.author == expected_feed.author
+        assert feed_metadata.guid == expected_feed.guid
+
+        assert episode_metadata.title == expected_episode.title
+        assert episode_metadata.guid == expected_episode.guid
+        assert episode_metadata.publish_date == expected_episode.publish_date
+
+        # Verify audio URL returned
+        assert returned_audio_url == audio_url
+
+        # Verify audio was NOT downloaded (only 1 HTTP request to RSS feed)
+        assert len(respx.calls) == 1

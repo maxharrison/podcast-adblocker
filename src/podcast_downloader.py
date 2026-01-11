@@ -31,9 +31,18 @@ class PodcastDownloader:
         feed = feedparser.parse(xml_content)
         return feed
 
-    async def download_latest_episode(
+    async def get_latest_episode_metadata(
         self, url: str
-    ) -> Tuple[bytes, FeedMetadata, EpisodeMetadata]:
+    ) -> Tuple[FeedMetadata, EpisodeMetadata, str]:
+        """
+        Fetch RSS feed and extract metadata for latest episode WITHOUT downloading audio.
+
+        Args:
+            url: RSS feed URL
+
+        Returns:
+            Tuple of (FeedMetadata, EpisodeMetadata, audio_url)
+        """
         feed = await self.download_feed(url)
 
         if not feed.entries:
@@ -50,12 +59,6 @@ class PodcastDownloader:
 
         if not audio_url or not isinstance(audio_url, str):
             raise ValueError("No audio URL found in the latest episode")
-
-        print(f"Audio URL: {audio_url}")
-
-        audio_buffer, size_mb = await self.download_audio(audio_url)
-
-        print(f"Downloaded original audio, size: {size_mb:.2f} MB")
 
         feed_guid = self._generate_guid_from_url(url)
 
@@ -81,6 +84,28 @@ class PodcastDownloader:
             image_url=self._extract_image_url(latest_episode),
             explicit=self._safe_get_str(latest_episode, "itunes_explicit") or None,
         )
+
+        return feed_metadata, episode_metadata, audio_url
+
+    async def download_latest_episode(
+        self, url: str
+    ) -> Tuple[bytes, FeedMetadata, EpisodeMetadata]:
+        """
+        Download latest episode INCLUDING audio.
+
+        Args:
+            url: RSS feed URL
+
+        Returns:
+            Tuple of (audio_bytes, FeedMetadata, EpisodeMetadata)
+        """
+        feed_metadata, episode_metadata, audio_url = await self.get_latest_episode_metadata(url)
+
+        print(f"Audio URL: {audio_url}")
+
+        audio_buffer, size_mb = await self.download_audio(audio_url)
+
+        print(f"Downloaded original audio, size: {size_mb:.2f} MB")
 
         return audio_buffer, feed_metadata, episode_metadata
 

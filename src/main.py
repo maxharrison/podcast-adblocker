@@ -28,17 +28,33 @@ class PodcastProcessor:
         print(f"Processing podcast from URL: {podcast_url}")
         print(f"{'=' * 60}")
 
-        print("\nDownloading latest episode...")
+        print("\nFetching latest episode metadata...")
         (
-            audio_buffer,
             feed_metadata,
             episode_metadata,
-        ) = await self.podcast_downloader.download_latest_episode(podcast_url)
+            audio_url,
+        ) = await self.podcast_downloader.get_latest_episode_metadata(podcast_url)
 
         # Auto-detect podcast name from feed metadata
         podcast_name = feed_metadata.title
         print(f"Podcast: {podcast_name}")
-        print("Episode downloaded")
+        print(f"Latest episode: {episode_metadata.title}")
+
+        print("\nChecking if episode already processed...")
+        exists = await self.feed_exporter.check_episode_exists(
+            feed_metadata, episode_metadata
+        )
+
+        if exists:
+            print(f"✓ Episode already processed, skipping")
+            episode_key = f"{feed_metadata.guid}/{episode_metadata.guid}.ogg"
+            return f"{self.feed_exporter.public_url}/{episode_key}"
+
+        print("Episode not found in S3, proceeding with processing...")
+
+        print("\nDownloading audio file...")
+        audio_buffer, size_mb = await self.podcast_downloader.download_audio(audio_url)
+        print(f"Downloaded original audio, size: {size_mb:.2f} MB")
 
         print("\nTranscribing podcast...")
         transcription = await self.transcriber.transcribe(audio_buffer)
