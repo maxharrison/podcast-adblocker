@@ -136,7 +136,9 @@ uv run pytest tests/test_transcriber.py
 
 ## Deployment
 
-The application deploys to AWS Lambda using a container.
+The application deploys to AWS Lambda using a container. All deployment logic is defined in Mise tasks.
+
+### GitHub Actions (Automated)
 
 1. **Configure GitHub Secrets:**
    - `AWS_ACCESS_KEY_ID`
@@ -148,10 +150,39 @@ The application deploys to AWS Lambda using a container.
    - **Environment Variables**: All variables from `.env` file
 
 3. **Deploy:**
-   ```bash
-   # Trigger deployment workflow from GitHub Actions
-   # Or push to main branch
-   ```
+   - Push to `main` branch: CI runs first, then CD runs automatically if CI passes
+   - Or trigger CD workflow manually via GitHub Actions UI
+   - Deployment workflow runs `mise run deploy`
+
+### Manual Deployment
+
+You can also deploy manually from your local machine:
+
+```bash
+# Set environment variables
+export IMAGE_TAG=main
+export ECR_REGISTRY=437841102901.dkr.ecr.eu-west-2.amazonaws.com
+export ECR_REPOSITORY=podcast-adblocker
+export LAMBDA_FUNCTION_NAME=podcast-adblocker
+
+# Ensure AWS credentials are configured
+aws configure
+
+# Login to ECR
+aws ecr get-login-password --region eu-west-2 | \
+  docker login --username AWS --password-stdin $ECR_REGISTRY
+
+# Deploy (builds, tags, pushes, and updates Lambda)
+mise run deploy
+```
+
+Individual deployment steps:
+```bash
+mise run deploy:build          # Build Docker image
+mise run deploy:tag             # Tag for ECR
+mise run deploy:push            # Push to ECR
+mise run deploy:update-lambda   # Update Lambda function
+```
 
 ## Architecture
 

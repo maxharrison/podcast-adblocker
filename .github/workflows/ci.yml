@@ -1,0 +1,32 @@
+name: Continuous Integration
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Install Mise
+      uses: jdx/mise-action@v2
+      with:
+        version: latest
+
+    - name: Install dependencies
+      run: mise run install
+
+    - name: Run linter
+      run: mise run lint
+
+    - name: Run type checker
+      run: mise run typecheck
+
+    - name: Run tests
+      run: mise run test

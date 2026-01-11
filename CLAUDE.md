@@ -56,8 +56,35 @@ PODCAST_URL=https://example.com/feed.xml mise run run
 PODCAST_URL=https://example.com/feed.xml mise run container:run
 ```
 
+### Deployment Tasks
+```bash
+mise run deploy              # Full deployment pipeline
+mise run deploy:build        # Build Docker image
+mise run deploy:tag          # Tag image for ECR
+mise run deploy:push         # Push image to ECR
+mise run deploy:update-lambda # Update Lambda function
+```
+
 ### Available Tasks
 View all tasks: `mise tasks`
+
+## CI/CD
+
+All GitHub Actions workflows use Mise tasks:
+- **CI Pipeline** (`.github/workflows/ci.yml`): Runs on PRs and pushes to main
+  - Installs Mise
+  - Runs `mise run install`, `mise run lint`, `mise run typecheck`, `mise run test`
+
+- **CD Pipeline** (`.github/workflows/cd.yml`): Runs AFTER CI succeeds on main
+  - Only triggers after CI workflow completes successfully
+  - Installs Mise
+  - Configures AWS credentials and ECR login
+  - Runs `mise run deploy` (builds, tags, pushes Docker image, updates Lambda)
+  - Can also be triggered manually via `workflow_dispatch`
+
+**Workflow Dependency:** When you push to main, CI runs first. CD only runs if CI passes. This ensures you never deploy broken code.
+
+This approach keeps all build/test/deploy logic in `mise.toml`, making it easier to test locally and maintain consistency between local and CI environments.
 
 ## Architecture
 

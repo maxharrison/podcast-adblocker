@@ -103,3 +103,53 @@ run = '''
 podman stop podcast-adblocker-test >/dev/null 2>&1 || true
 podman rm podcast-adblocker-test >/dev/null 2>&1 || true
 '''
+
+# Deployment tasks (for CI/CD)
+[tasks."deploy:build"]
+description = "Build Docker image for deployment"
+run = '''
+IMAGE_TAG=${IMAGE_TAG:-latest}
+ECR_REPOSITORY=${ECR_REPOSITORY:-podcast-adblocker}
+echo "Building Docker image: $ECR_REPOSITORY:$IMAGE_TAG"
+docker build -t $ECR_REPOSITORY:$IMAGE_TAG .
+'''
+
+[tasks."deploy:tag"]
+description = "Tag Docker image for ECR"
+run = '''
+IMAGE_TAG=${IMAGE_TAG:-latest}
+ECR_REPOSITORY=${ECR_REPOSITORY:-podcast-adblocker}
+ECR_REGISTRY=${ECR_REGISTRY:-437841102901.dkr.ecr.eu-west-2.amazonaws.com}
+echo "Tagging image for ECR: $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+docker tag $ECR_REPOSITORY:$IMAGE_TAG $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+'''
+depends = ["deploy:build"]
+
+[tasks."deploy:push"]
+description = "Push Docker image to ECR"
+run = '''
+IMAGE_TAG=${IMAGE_TAG:-latest}
+ECR_REPOSITORY=${ECR_REPOSITORY:-podcast-adblocker}
+ECR_REGISTRY=${ECR_REGISTRY:-437841102901.dkr.ecr.eu-west-2.amazonaws.com}
+echo "Pushing image to ECR: $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+'''
+depends = ["deploy:tag"]
+
+[tasks."deploy:update-lambda"]
+description = "Update Lambda function with new image"
+run = '''
+IMAGE_TAG=${IMAGE_TAG:-latest}
+ECR_REPOSITORY=${ECR_REPOSITORY:-podcast-adblocker}
+ECR_REGISTRY=${ECR_REGISTRY:-437841102901.dkr.ecr.eu-west-2.amazonaws.com}
+LAMBDA_FUNCTION_NAME=${LAMBDA_FUNCTION_NAME:-podcast-adblocker}
+echo "Updating Lambda function: $LAMBDA_FUNCTION_NAME"
+aws lambda update-function-code \
+  --function-name $LAMBDA_FUNCTION_NAME \
+  --image-uri $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+'''
+depends = ["deploy:push"]
+
+[tasks.deploy]
+description = "Full deployment: build, tag, push, and update Lambda"
+depends = ["deploy:update-lambda"]
