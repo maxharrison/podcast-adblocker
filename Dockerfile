@@ -3,12 +3,7 @@ FROM public.ecr.aws/lambda/python:3.13
 
 # Install system dependencies (ffmpeg for pydub)
 # Amazon Linux 2023 has ffmpeg in the standard repos
-RUN dnf install -y tar gzip xz && \
-    curl -L https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz -o /tmp/ffmpeg.tar.xz && \
-    tar -xf /tmp/ffmpeg.tar.xz -C /tmp && \
-    mv /tmp/ffmpeg-*-amd64-static/ffmpeg /usr/local/bin/ && \
-    mv /tmp/ffmpeg-*-amd64-static/ffprobe /usr/local/bin/ && \
-    rm -rf /tmp/ffmpeg* && \
+RUN dnf install -y ffmpeg && \
     dnf clean all
 
 # Install UV using the installer script
