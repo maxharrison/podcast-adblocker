@@ -284,3 +284,100 @@ class TestS3FeedExporter:
 
         parsed = ET.fromstring(xml_string)
         assert parsed.tag == "rss"
+
+    @pytest.mark.asyncio
+    async def test_check_episode_exists_when_feed_not_exists(
+        self, exporter, feed_metadata, episode_metadata
+    ):
+        """Test check returns False when feed doesn't exist in S3."""
+        mock_s3 = AsyncMock()
+        mock_s3.exceptions.NoSuchKey = type("NoSuchKey", (Exception,), {})
+        mock_s3.get_object.side_effect = mock_s3.exceptions.NoSuchKey()
+
+        with patch("aioboto3.Session") as mock_session:
+            mock_session.return_value.client.return_value.__aenter__.return_value = (
+                mock_s3
+            )
+
+            exists = await exporter.check_episode_exists(
+                feed_metadata, episode_metadata
+            )
+
+            assert exists is False
+            mock_s3.get_object.assert_called_once()
+            call_args = mock_s3.get_object.call_args
+            assert call_args[1]["Key"] == "abc123feed/feed.xml"
+
+    @pytest.mark.asyncio
+    async def test_check_episode_exists_when_episode_exists(
+        self, exporter, feed_metadata, episode_metadata
+    ):
+        """Test check returns True when episode exists in S3 feed."""
+        existing_feed_xml = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Test Podcast - Adblocked</title>
+    <item>
+      <title>Episode 1: Testing</title>
+      <guid>ep001-podcast-adblocker</guid>
+    </item>
+  </channel>
+</rss>"""
+
+        mock_s3 = AsyncMock()
+        mock_s3.exceptions.NoSuchKey = type("NoSuchKey", (Exception,), {})
+
+        mock_body = MagicMock()
+        mock_body.read = AsyncMock(return_value=existing_feed_xml.encode("utf-8"))
+
+        mock_response = {"Body": mock_body}
+        mock_s3.get_object.return_value = mock_response
+
+        with patch("aioboto3.Session") as mock_session:
+            mock_session.return_value.client.return_value.__aenter__.return_value = (
+                mock_s3
+            )
+
+            exists = await exporter.check_episode_exists(
+                feed_metadata, episode_metadata
+            )
+
+            assert exists is True
+            mock_s3.get_object.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_check_episode_exists_when_different_episode(
+        self, exporter, feed_metadata, episode_metadata
+    ):
+        """Test check returns False when different episode exists in S3 feed."""
+        existing_feed_xml = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Test Podcast - Adblocked</title>
+    <item>
+      <title>Episode 2: Different</title>
+      <guid>ep002-podcast-adblocker</guid>
+    </item>
+  </channel>
+</rss>"""
+
+        mock_s3 = AsyncMock()
+        mock_s3.exceptions.NoSuchKey = type("NoSuchKey", (Exception,), {})
+
+        mock_body = MagicMock()
+        mock_body.read = AsyncMock(return_value=existing_feed_xml.encode("utf-8"))
+
+        mock_response = {"Body": mock_body}
+        mock_s3.get_object.return_value = mock_response
+
+        with patch("aioboto3.Session") as mock_session:
+            mock_session.return_value.client.return_value.__aenter__.return_value = (
+                mock_s3
+            )
+
+            exists = await exporter.check_episode_exists(
+                feed_metadata, episode_metadata
+            )
+
+            assert exists is False
+            mock_s3.get_object.assert_called_once()

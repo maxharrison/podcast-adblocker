@@ -127,6 +127,37 @@ class S3FeedExporter(FeedExporter):
 
         return episode_url
 
+    async def check_episode_exists(
+        self, feed_metadata: FeedMetadata, episode_metadata: EpisodeMetadata
+    ) -> bool:
+        """
+        Check if episode already exists in S3 feed WITHOUT uploading anything.
+
+        Args:
+            feed_metadata: Podcast feed metadata (contains feed_guid)
+            episode_metadata: Episode metadata (contains episode_guid)
+
+        Returns:
+            True if episode exists, False otherwise
+        """
+        feed_key = f"{feed_metadata.guid}/feed.xml"
+
+        session = aioboto3.Session()
+        async with session.client(
+            "s3",
+            endpoint_url=self.endpoint_url,
+            aws_access_key_id=self.access_key_id,
+            aws_secret_access_key=self.secret_access_key,
+            region_name=self.region,
+        ) as s3:
+            existing_feed = await self._get_existing_feed(s3, feed_key)
+
+            if existing_feed is None:
+                return False
+
+            modified_guid = f"{episode_metadata.guid}-podcast-adblocker"
+            return self._episode_exists(existing_feed, modified_guid)
+
     async def _upload_audio(self, s3, key: str, audio_bytes: bytes) -> None:
         """Upload audio file to S3 using multipart upload for large files."""
         file_size = len(audio_bytes)
