@@ -2,8 +2,9 @@
 FROM public.ecr.aws/lambda/python:3.13
 
 # Install system dependencies (ffmpeg for pydub)
-# Amazon Linux 2023 has ffmpeg in the standard repos
-RUN dnf install -y ffmpeg && \
+# Enable EPEL and install ffmpeg
+RUN dnf install -y https://dl.fedoraproject.org/pub/epel/epel-release-latest-9.noarch.rpm && \
+    dnf install -y ffmpeg && \
     dnf clean all
 
 # Install UV using the installer script
