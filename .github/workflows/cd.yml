@@ -27,6 +27,8 @@ jobs:
 
     - name: Install Mise
       uses: jdx/mise-action@v2
+      with:
+        cache: true
 
     - name: Configure AWS credentials
       uses: aws-actions/configure-aws-credentials@v4

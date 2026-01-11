@@ -83,7 +83,9 @@ RSS → get_latest_episode_metadata() → check_episode_exists() → download_au
 ## CI/CD
 
 - **CI** (`.github/workflows/ci.yml`): PRs + main pushes → `mise run install/check:ci/test`
+  - Caches: mise tools, uv dependencies (keyed on `uv.lock`)
 - **CD** (`.github/workflows/cd.yml`): After CI succeeds → `mise run deploy` (build, tag, push, update Lambda)
+  - Caches: mise tools
 
 All logic in `mise.toml` - test locally before CI.
 
