@@ -6,6 +6,5 @@ env.json
 .venv
 __pycache__/
 .ruff_cache/
-
-# SAM build artifacts
 .aws-sam/
+dashboard/.streamlit/secrets.toml

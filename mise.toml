@@ -158,3 +158,16 @@ fi
 sam build
 echo "{\"podcast_url\": \"$PODCAST_URL\"}" | sam local invoke PodcastAdblockerFunction --env-vars env.json
 '''
+
+# Dashboard tasks
+[tasks."dashboard:install"]
+description = "Install dashboard dependencies"
+run = "cd dashboard && uv sync"
+
+[tasks."dashboard:run"]
+description = "Run dashboard locally (requires secrets.toml)"
+run = "cd dashboard && uv run streamlit run src/app.py"
+
+[tasks."dashboard:dev"]
+description = "Run dashboard with mock data (no backend required)"
+run = "cd dashboard && USE_MOCK_API=true uv run streamlit run src/app.py"
