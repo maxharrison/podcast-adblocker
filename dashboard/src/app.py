@@ -136,7 +136,10 @@ for ep in episodes:
     col_img, col_info, col_audio, col_btn = st.columns([1, 4, 4, 1])
 
     with col_img:
-        st.image(ep["podcast_artwork_url"], width=50)
+        if ep.get("podcast_artwork_url"):
+            st.image(ep["podcast_artwork_url"], width=50)
+        else:
+            st.markdown("🎙️")
 
     with col_info:
         status_icon = {"completed": "✓", "failed": "✗", "processing": "⏳"}.get(
