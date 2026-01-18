@@ -7,6 +7,10 @@ from .models import AdvertSegment
 class AudioEditor(Protocol):
     """Protocol for removing advertisement segments from audio."""
 
+    def load_audio(self, audio_bytes: bytes) -> AudioSegment:
+        """Load audio bytes and return AudioSegment."""
+        ...
+
     def remove_segments(
         self, audio_bytes: bytes, segments_to_remove: list[AdvertSegment]
     ) -> bytes:
@@ -15,6 +19,10 @@ class AudioEditor(Protocol):
 
 
 class PydubAudioEditor(AudioEditor):
+    def load_audio(self, audio_bytes: bytes) -> AudioSegment:
+        """Load audio bytes and return AudioSegment."""
+        return AudioSegment.from_file(BytesIO(audio_bytes))
+
     def remove_segments(
         self, audio_bytes: bytes, segments_to_remove: list[AdvertSegment]
     ) -> bytes:

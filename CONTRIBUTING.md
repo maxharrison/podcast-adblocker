@@ -22,6 +22,7 @@ S3_ACCESS_KEY_ID=...
 S3_SECRET_ACCESS_KEY=...
 S3_BUCKET_NAME=...
 S3_PUBLIC_URL=https://your-bucket.r2.dev
+API_KEY=...  # For API auth (auto-generated if not set)
 ```
 
 ## Commands
@@ -43,6 +44,10 @@ mise run lint:check  # Check only (CI mode, fails if issues)
 mise run typecheck   # Basedpyright
 mise run check       # Lint + typecheck
 mise run check:ci    # Check mode (for CI)
+
+# API development
+mise run api:dev      # Run API locally with hot reload
+mise run api:run      # Run API locally
 
 # View all
 mise tasks
@@ -72,9 +77,10 @@ PODCAST_URL=https://... mise run sam:local:invoke
 ### Infrastructure as Code
 
 The Lambda infrastructure is defined in `template.yaml` using AWS SAM:
-- Lambda function with container image
+- Single Lambda function with container image and Function URL
+- DynamoDB table for episode and subscription tracking
 - ECR repository
-- EventBridge scheduling rules
+- EventBridge hourly scheduling rule
 - IAM permissions
 - Secrets Manager integration
 
@@ -85,10 +91,13 @@ The Lambda infrastructure is defined in `template.yaml` using AWS SAM:
 - Use `mise run sam:setup-secrets` to create/update secrets
 
 **Adding New Podcasts:**
-1. Edit `template.yaml`
-2. Add new EventBridge rule with podcast URL
-3. Add corresponding Lambda permission
-4. Deploy: `mise run sam:deploy`
+
+Podcasts are managed via the API (no template.yaml changes needed):
+```bash
+curl -X POST "https://your-url/podcasts?api_key=..." \
+  -H "Content-Type: application/json" \
+  -d '{"feed_url": "https://example.com/feed.xml"}'
+```
 
 **Testing SAM Deployment:**
 ```bash
@@ -98,26 +107,37 @@ mise run sam:validate
 # Local testing (requires env.json with credentials)
 # Copy env.json.example to env.json and fill in values
 sam build
-echo '{"podcast_url":"https://..."}' | sam local invoke PodcastAdblockerFunction --env-vars env.json
+echo '{"action":"process_all"}' | sam local invoke PodcastAdblockerFunction --env-vars env.json
 ```
 
 ## Architecture
 
 **Components** (`src/`):
+- `api.py` - FastAPI application (endpoints, auth, DynamoDB client, models)
+- `lambda_handler.py` - Lambda entry point (Mangum for HTTP, direct invocation for EventBridge)
+- `main.py` - Pipeline orchestration
 - `podcast_downloader.py` - RSS parsing (feedparser), audio downloads (httpx)
 - `transcriber.py` - Cloudflare Whisper, 60s segments, parallel processing (max 3 concurrent), retry logic
 - `advert_detector.py` - LLM ad detection (Pydantic AI + OpenAI)
 - `audio_editor.py` - Segment removal (pydub), validation
 - `feed_exporter.py` - S3/R2 uploads (multipart >5MB), RSS generation
-- `main.py` - Pipeline orchestration
-- `lambda_handler.py` - AWS Lambda entry
+- `db_tracker.py` - DynamoDB episode tracking
+- `config.py` - Secrets retrieval (Secrets Manager or env vars)
 
 **Data Flow:**
 ```
-RSS → get_latest_episode_metadata() → check_episode_exists() → download_audio()
-  → transcribe() [split 60s, parallel, combine] → detect_advert_segments() [LLM]
-  → remove_segments() [validate, inverse, concat] → export() [S3 + RSS]
+RSS -> get_latest_episode_metadata() -> check_episode_exists() -> download_audio()
+  -> transcribe() [split 60s, parallel, combine] -> detect_advert_segments() [LLM]
+  -> remove_segments() [validate, inverse, concat] -> export() [S3 + RSS]
+  -> track_in_dynamodb() [status, ad_segments, durations]
 ```
+
+**DynamoDB Schema:**
+- `pk`: `PODCAST#{feed_guid}` - Partition by podcast
+- `sk`: `METADATA` or `EPISODE#{episode_guid}` - Podcast vs episode
+- `pk`: `SUBSCRIPTION#{feed_url_hash}` - Podcast subscriptions (before first process)
+- GSI1: `StatusTimestampIndex` - Filter by status, list all podcasts/subscriptions
+- GSI2: `AllEpisodesIndex` - List all recent episodes
 
 **Models** (`src/models.py`):
 - `WordTimestamp` - Word + start/end times

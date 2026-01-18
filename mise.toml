@@ -171,3 +171,12 @@ run = "cd dashboard && uv run streamlit run src/app.py"
 [tasks."dashboard:dev"]
 description = "Run dashboard with mock data (no backend required)"
 run = "cd dashboard && USE_MOCK_API=true uv run streamlit run src/app.py"
+
+# API tasks (merged into main project)
+[tasks."api:dev"]
+description = "Run API locally with uvicorn (requires .env)"
+run = "uv run uvicorn src.api:app --reload --port 8000"
+
+[tasks."api:run"]
+description = "Run API locally with uvicorn"
+run = "uv run uvicorn src.api:app --host 0.0.0.0 --port 8000"

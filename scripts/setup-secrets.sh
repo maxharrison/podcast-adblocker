@@ -48,6 +48,17 @@ if [ -z "$S3_PUBLIC_URL" ]; then
     exit 1
 fi
 
+# Generate API_KEY if not set
+if [ -z "$API_KEY" ]; then
+    echo "API_KEY not set in .env, generating a random one..."
+    API_KEY=$(openssl rand -hex 32)
+    echo "Generated API_KEY: $API_KEY"
+    echo ""
+    echo "Add this to your .env file:"
+    echo "API_KEY=$API_KEY"
+    echo ""
+fi
+
 # Create JSON secret
 echo "Creating secrets JSON..."
 SECRET_JSON=$(cat <<EOF
@@ -60,7 +71,8 @@ SECRET_JSON=$(cat <<EOF
   "S3_ACCESS_KEY_ID": "$S3_ACCESS_KEY_ID",
   "S3_SECRET_ACCESS_KEY": "$S3_SECRET_ACCESS_KEY",
   "S3_BUCKET_NAME": "$S3_BUCKET_NAME",
-  "S3_PUBLIC_URL": "$S3_PUBLIC_URL"
+  "S3_PUBLIC_URL": "$S3_PUBLIC_URL",
+  "API_KEY": "$API_KEY"
 }
 EOF
 )

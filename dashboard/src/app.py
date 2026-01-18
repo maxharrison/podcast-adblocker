@@ -83,7 +83,9 @@ with col3:
     st.metric("Time Saved", format_duration(stats["total_ad_time_seconds"]))
 with col4:
     if stats["failures_today"] > 0:
-        st.metric("Failures Today", stats["failures_today"], delta=None, delta_color="inverse")
+        st.metric(
+            "Failures Today", stats["failures_today"], delta=None, delta_color="inverse"
+        )
     else:
         st.metric("Failures Today", "0")
 
@@ -94,7 +96,9 @@ st.subheader("Add Podcast")
 col1, col2 = st.columns(2)
 
 with col1:
-    feed_url = st.text_input("RSS Feed URL", placeholder="https://feeds.example.com/podcast.xml")
+    feed_url = st.text_input(
+        "RSS Feed URL", placeholder="https://feeds.example.com/podcast.xml"
+    )
     if feed_url and st.button("Add Feed"):
         response = client.add_podcast(feed_url)
         st.success(f"Added! {response.get('message', '')}")
@@ -125,8 +129,7 @@ with col2:
     show_only_failures = st.checkbox("Failures only")
 
 episodes = client.list_episodes(
-    status="failed" if show_only_failures else None,
-    limit=10
+    status="failed" if show_only_failures else None, limit=10
 )
 
 for ep in episodes:
@@ -136,13 +139,21 @@ for ep in episodes:
         st.image(ep["podcast_artwork_url"], width=50)
 
     with col_info:
-        status_icon = {"completed": "✓", "failed": "✗", "processing": "⏳"}.get(ep["status"], "?")
-        status_color = {"completed": "green", "failed": "red", "processing": "orange"}.get(ep["status"], "gray")
+        status_icon = {"completed": "✓", "failed": "✗", "processing": "⏳"}.get(
+            ep["status"], "?"
+        )
+        status_color = {
+            "completed": "green",
+            "failed": "red",
+            "processing": "orange",
+        }.get(ep["status"], "gray")
 
         st.markdown(f":{status_color}[{status_icon}] **{ep['title']}**")
 
         if ep["status"] == "completed":
-            st.caption(f"{format_time_ago(ep['processed_at'])} · removed {format_duration(ep['total_ad_duration_seconds'])} ads")
+            st.caption(
+                f"{format_time_ago(ep['processed_at'])} · removed {format_duration(ep['total_ad_duration_seconds'])} ads"
+            )
         elif ep["status"] == "failed":
             st.caption(f":{status_color}[{ep.get('error_message', 'Unknown error')}]")
         else:

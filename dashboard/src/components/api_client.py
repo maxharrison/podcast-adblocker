@@ -68,7 +68,9 @@ class MockAPIClient:
             titles = episode_titles.get(podcast["id"], ["Episode 1", "Episode 2"])
             for i, title in enumerate(titles):
                 days_ago = i + (0 if podcast["id"] == "the-daily" else 2)
-                processed_at = datetime.now() - timedelta(days=days_ago, hours=random.randint(0, 12))
+                processed_at = datetime.now() - timedelta(
+                    days=days_ago, hours=random.randint(0, 12)
+                )
 
                 # Most completed, some failed
                 if podcast["last_status"] == "failed" and i == 0:
@@ -80,7 +82,9 @@ class MockAPIClient:
 
                 original_duration = random.randint(1200, 2400)  # 20-40 min
                 ad_duration = random.randint(180, 360)  # 3-6 min of ads
-                cleaned_duration = original_duration - ad_duration if status == "completed" else None
+                cleaned_duration = (
+                    original_duration - ad_duration if status == "completed" else None
+                )
 
                 # Generate ad segments
                 ad_segments = []
@@ -99,32 +103,46 @@ class MockAPIClient:
 
                     for j in range(segment_count):
                         seg_duration = random.randint(30, 90)
-                        ad_segments.append({
-                            "start_seconds": current_pos,
-                            "end_seconds": current_pos + seg_duration,
-                            "description": ad_descriptions[j % len(ad_descriptions)],
-                            "audio_url": sample_audio,  # In real app, this would be extracted segment
-                        })
-                        current_pos += seg_duration + random.randint(180, 420)  # Gap between ads
+                        ad_segments.append(
+                            {
+                                "start_seconds": current_pos,
+                                "end_seconds": current_pos + seg_duration,
+                                "description": ad_descriptions[
+                                    j % len(ad_descriptions)
+                                ],
+                                "audio_url": sample_audio,  # In real app, this would be extracted segment
+                            }
+                        )
+                        current_pos += seg_duration + random.randint(
+                            180, 420
+                        )  # Gap between ads
 
-                self.episodes.append({
-                    "id": f"{podcast['id']}-ep-{i}",
-                    "podcast_id": podcast["id"],
-                    "podcast_title": podcast["title"],
-                    "podcast_artwork_url": podcast["artwork_url"],
-                    "title": title,
-                    "status": status,
-                    "original_audio_url": sample_audio,
-                    "cleaned_audio_url": sample_audio if status == "completed" else None,
-                    "ads_audio_url": sample_audio if status == "completed" else None,
-                    "original_duration_seconds": original_duration,
-                    "cleaned_duration_seconds": cleaned_duration,
-                    "total_ad_duration_seconds": ad_duration if status == "completed" else 0,
-                    "ad_segment_count": len(ad_segments),
-                    "ad_segments": ad_segments,
-                    "processed_at": processed_at.isoformat(),
-                    "error_message": error_msg,
-                })
+                self.episodes.append(
+                    {
+                        "id": f"{podcast['id']}-ep-{i}",
+                        "podcast_id": podcast["id"],
+                        "podcast_title": podcast["title"],
+                        "podcast_artwork_url": podcast["artwork_url"],
+                        "title": title,
+                        "status": status,
+                        "original_audio_url": sample_audio,
+                        "cleaned_audio_url": sample_audio
+                        if status == "completed"
+                        else None,
+                        "ads_audio_url": sample_audio
+                        if status == "completed"
+                        else None,
+                        "original_duration_seconds": original_duration,
+                        "cleaned_duration_seconds": cleaned_duration,
+                        "total_ad_duration_seconds": ad_duration
+                        if status == "completed"
+                        else 0,
+                        "ad_segment_count": len(ad_segments),
+                        "ad_segments": ad_segments,
+                        "processed_at": processed_at.isoformat(),
+                        "error_message": error_msg,
+                    }
+                )
 
         # Sort episodes by processed_at descending
         self.episodes.sort(key=lambda x: x["processed_at"], reverse=True)
@@ -133,15 +151,19 @@ class MockAPIClient:
         """Get aggregate statistics."""
         completed = [e for e in self.episodes if e["status"] == "completed"]
         failed_today = [
-            e for e in self.episodes
+            e
+            for e in self.episodes
             if e["status"] == "failed"
-            and datetime.fromisoformat(e["processed_at"]) > datetime.now() - timedelta(days=1)
+            and datetime.fromisoformat(e["processed_at"])
+            > datetime.now() - timedelta(days=1)
         ]
 
         return {
             "total_episodes": len(self.episodes),
             "total_ads_removed": sum(e["ad_segment_count"] for e in completed),
-            "total_ad_time_seconds": sum(e["total_ad_duration_seconds"] for e in completed),
+            "total_ad_time_seconds": sum(
+                e["total_ad_duration_seconds"] for e in completed
+            ),
             "failures_today": len(failed_today),
         }
 
@@ -149,7 +171,9 @@ class MockAPIClient:
         """List all subscribed podcasts."""
         return self.podcasts
 
-    def list_episodes(self, podcast_id: str | None = None, status: str | None = None, limit: int = 20) -> list[dict]:
+    def list_episodes(
+        self, podcast_id: str | None = None, status: str | None = None, limit: int = 20
+    ) -> list[dict]:
         """List episodes with optional filters."""
         filtered = self.episodes
 
@@ -183,13 +207,15 @@ class MockAPIClient:
 
             results = []
             for item in data.get("results", []):
-                results.append({
-                    "id": str(item.get("collectionId", "")),
-                    "title": item.get("collectionName", ""),
-                    "artist": item.get("artistName", ""),
-                    "artwork_url": item.get("artworkUrl100", ""),
-                    "feed_url": item.get("feedUrl", ""),
-                })
+                results.append(
+                    {
+                        "id": str(item.get("collectionId", "")),
+                        "title": item.get("collectionName", ""),
+                        "artist": item.get("artistName", ""),
+                        "artwork_url": item.get("artworkUrl100", ""),
+                        "feed_url": item.get("feedUrl", ""),
+                    }
+                )
             return results
         except Exception:
             return []
@@ -201,7 +227,11 @@ class MockAPIClient:
         # 2. Fetch feed metadata
         # 3. Store in DynamoDB
         # 4. Trigger first processing
-        return {"status": "added", "feed_url": feed_url, "message": "Podcast will be processed on next schedule"}
+        return {
+            "status": "added",
+            "feed_url": feed_url,
+            "message": "Podcast will be processed on next schedule",
+        }
 
 
 class DashboardAPIClient:
@@ -226,7 +256,9 @@ class DashboardAPIClient:
     def list_podcasts(self) -> list[dict]:
         return self._request("GET", "/podcasts")
 
-    def list_episodes(self, podcast_id: str | None = None, status: str | None = None, limit: int = 20) -> list[dict]:
+    def list_episodes(
+        self, podcast_id: str | None = None, status: str | None = None, limit: int = 20
+    ) -> list[dict]:
         params = {"limit": limit}
         if podcast_id:
             params["podcast_id"] = podcast_id
