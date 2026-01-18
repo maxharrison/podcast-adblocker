@@ -1,6 +1,6 @@
 import streamlit as st
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 from components.api_client import MockAPIClient, DashboardAPIClient
 
 st.set_page_config(
@@ -34,7 +34,12 @@ def format_duration(seconds: float | int | None) -> str:
 def format_time_ago(iso_string: str) -> str:
     """Format ISO timestamp as relative time."""
     dt = datetime.fromisoformat(iso_string)
-    now = datetime.now()
+    # If the parsed datetime is timezone-aware, use timezone-aware now()
+    # If it's naive, use naive now() to keep them compatible
+    if dt.tzinfo is not None:
+        now = datetime.now(timezone.utc)
+    else:
+        now = datetime.now()
     diff = now - dt
 
     if diff.days > 0:
