@@ -16,8 +16,51 @@ Globals:
     Environment:
       Variables:
         SECRETS_ARN: !Ref SecretsArn
+        DYNAMODB_TABLE_NAME: !Ref PodcastAdblockerTable
 
 Resources:
+  # DynamoDB Table for tracking podcast processing
+  PodcastAdblockerTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: podcast-adblocker
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+        - AttributeName: gsi1pk
+          AttributeType: S
+        - AttributeName: gsi1sk
+          AttributeType: S
+        - AttributeName: gsi2pk
+          AttributeType: S
+        - AttributeName: gsi2sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: StatusTimestampIndex
+          KeySchema:
+            - AttributeName: gsi1pk
+              KeyType: HASH
+            - AttributeName: gsi1sk
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: AllEpisodesIndex
+          KeySchema:
+            - AttributeName: gsi2pk
+              KeyType: HASH
+            - AttributeName: gsi2sk
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
   # ECR Repository
   PodcastAdblockerRepository:
     Type: AWS::ECR::Repository
@@ -44,7 +87,7 @@ Resources:
             ]
           }
 
-  # Lambda Function
+  # Lambda Function with Function URL
   PodcastAdblockerFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -52,6 +95,16 @@ Resources:
       PackageType: Image
       Architectures:
         - x86_64
+      FunctionUrlConfig:
+        AuthType: NONE
+        Cors:
+          AllowOrigins:
+            - "*"
+          AllowMethods:
+            - GET
+            - POST
+          AllowHeaders:
+            - "*"
       Policies:
         - CloudWatchLambdaInsightsExecutionRolePolicy
         - Version: '2012-10-17'
@@ -60,60 +113,45 @@ Resources:
               Action:
                 - secretsmanager:GetSecretValue
               Resource: !Ref SecretsArn
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:Query
+                - dynamodb:Scan
+              Resource:
+                - !GetAtt PodcastAdblockerTable.Arn
+                - !Sub "${PodcastAdblockerTable.Arn}/index/*"
     Metadata:
       Dockerfile: Dockerfile
       DockerContext: .
       DockerTag: latest
 
-  # EventBridge Rule for Podcast 1 - Example Podcast (The Daily)
-  # Update this with your actual podcast URLs
-  ExamplePodcast1Rule:
+  # EventBridge Rule - Process all podcasts hourly
+  # Invokes Lambda directly with action: "process_all"
+  HourlyProcessRule:
     Type: AWS::Events::Rule
     Properties:
-      Name: podcast-adblocker-daily
-      Description: Process The Daily podcast daily
-      ScheduleExpression: rate(1 day)
+      Name: podcast-adblocker-hourly-process
+      Description: Process all subscribed podcasts every hour
+      ScheduleExpression: rate(1 hour)
       State: ENABLED
       Targets:
         - Arn: !GetAtt PodcastAdblockerFunction.Arn
-          Id: DailyPodcastTarget
+          Id: ProcessAllTarget
           Input: |
             {
-              "podcast_url": "https://feeds.simplecast.com/54nAGcIl"
+              "action": "process_all"
             }
 
-  ExamplePodcast1RulePermission:
+  HourlyProcessRulePermission:
     Type: AWS::Lambda::Permission
     Properties:
       FunctionName: !Ref PodcastAdblockerFunction
       Action: lambda:InvokeFunction
       Principal: events.amazonaws.com
-      SourceArn: !GetAtt ExamplePodcast1Rule.Arn
-
-  # EventBridge Rule for Podcast 2 - Add your second podcast here
-  # Uncomment and update the URL below to add more podcasts
-  # ExamplePodcast2Rule:
-  #   Type: AWS::Events::Rule
-  #   Properties:
-  #     Name: podcast-adblocker-podcast2
-  #     Description: Process second podcast daily
-  #     ScheduleExpression: rate(1 day)
-  #     State: ENABLED
-  #     Targets:
-  #       - Arn: !GetAtt PodcastAdblockerFunction.Arn
-  #         Id: Podcast2Target
-  #         Input: |
-  #           {
-  #             "podcast_url": "https://example.com/feed.xml"
-  #           }
-
-  # ExamplePodcast2RulePermission:
-  #   Type: AWS::Lambda::Permission
-  #   Properties:
-  #     FunctionName: !Ref PodcastAdblockerFunction
-  #     Action: lambda:InvokeFunction
-  #     Principal: events.amazonaws.com
-  #     SourceArn: !GetAtt ExamplePodcast2Rule.Arn
+      SourceArn: !GetAtt HourlyProcessRule.Arn
 
 Outputs:
   FunctionArn:
@@ -126,8 +164,20 @@ Outputs:
     Description: Name of the Lambda function
     Value: !Ref PodcastAdblockerFunction
 
+  FunctionUrl:
+    Description: URL of the Lambda Function URL (API)
+    Value: !GetAtt PodcastAdblockerFunctionUrl.FunctionUrl
+
   RepositoryUri:
     Description: URI of the ECR repository
     Value: !GetAtt PodcastAdblockerRepository.RepositoryUri
     Export:
       Name: !Sub ${AWS::StackName}-RepositoryUri
+
+  DynamoDBTableName:
+    Description: Name of the DynamoDB table
+    Value: !Ref PodcastAdblockerTable
+
+  DynamoDBTableArn:
+    Description: ARN of the DynamoDB table
+    Value: !GetAtt PodcastAdblockerTable.Arn

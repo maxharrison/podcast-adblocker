@@ -1,6 +1,5 @@
 import streamlit as st
 import os
-from datetime import datetime
 from components.api_client import MockAPIClient, DashboardAPIClient
 
 st.set_page_config(
@@ -69,7 +68,9 @@ if not episode_id:
     # Allow manual selection
     st.warning("No episode selected. Select one below:")
     episodes = client.list_episodes(limit=20)
-    episode_options = {f"{ep['podcast_title']} - {ep['title']}": ep["id"] for ep in episodes}
+    episode_options = {
+        f"{ep['podcast_title']} - {ep['title']}": ep["id"] for ep in episodes
+    }
 
     selected = st.selectbox("Select episode", options=list(episode_options.keys()))
     if selected:
@@ -99,9 +100,13 @@ st.divider()
 if episode["status"] == "completed":
     col1, col2, col3 = st.columns(3)
     with col1:
-        st.metric("Original Duration", format_duration(episode["original_duration_seconds"]))
+        st.metric(
+            "Original Duration", format_duration(episode["original_duration_seconds"])
+        )
     with col2:
-        st.metric("Cleaned Duration", format_duration(episode["cleaned_duration_seconds"]))
+        st.metric(
+            "Cleaned Duration", format_duration(episode["cleaned_duration_seconds"])
+        )
     with col3:
         st.metric("Ads Removed", format_duration(episode["total_ad_duration_seconds"]))
 
@@ -148,14 +153,16 @@ elif episode["status"] == "processing":
 
 # Processing metadata
 with st.expander("Processing Details"):
-    st.json({
-        "episode_id": episode["id"],
-        "podcast_id": episode["podcast_id"],
-        "status": episode["status"],
-        "processed_at": episode["processed_at"],
-        "original_duration_seconds": episode["original_duration_seconds"],
-        "cleaned_duration_seconds": episode.get("cleaned_duration_seconds"),
-        "ad_segment_count": episode["ad_segment_count"],
-        "original_audio_url": episode["original_audio_url"],
-        "cleaned_audio_url": episode.get("cleaned_audio_url"),
-    })
+    st.json(
+        {
+            "episode_id": episode["id"],
+            "podcast_id": episode["podcast_id"],
+            "status": episode["status"],
+            "processed_at": episode["processed_at"],
+            "original_duration_seconds": episode["original_duration_seconds"],
+            "cleaned_duration_seconds": episode.get("cleaned_duration_seconds"),
+            "ad_segment_count": episode["ad_segment_count"],
+            "original_audio_url": episode["original_audio_url"],
+            "cleaned_audio_url": episode.get("cleaned_audio_url"),
+        }
+    )

@@ -120,7 +120,11 @@ class TestPodcastProcessor:
                 )
             ]
         )
-        # audio_editor.remove_segments is NOT async - use regular mock
+        # audio_editor methods are NOT async - use regular mock
+        # Create a mock AudioSegment with length (duration in ms)
+        mock_audio_segment = MagicMock()
+        mock_audio_segment.__len__ = MagicMock(return_value=60000)  # 60 seconds
+        mock_editor.load_audio = MagicMock(return_value=mock_audio_segment)
         mock_editor.remove_segments = MagicMock(return_value=b"cleaned_audio_data")
         mock_exporter.export = AsyncMock(
             return_value="https://cdn.example.com/abc123feed/ep001.ogg"

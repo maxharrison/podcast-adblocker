@@ -1,8 +1,17 @@
 import json
 import os
 from functools import lru_cache
+
 import boto3
 from botocore.exceptions import ClientError
+
+
+def get_dynamodb_table_name() -> str:
+    """Get the DynamoDB table name from environment variable."""
+    table_name = os.environ.get("DYNAMODB_TABLE_NAME")
+    if not table_name:
+        raise ValueError("DYNAMODB_TABLE_NAME environment variable is required")
+    return table_name
 
 
 @lru_cache(maxsize=1)
@@ -38,7 +47,7 @@ def get_secrets() -> dict[str, str]:
 
     # Retrieve from Secrets Manager
     try:
-        session = boto3.session.Session()
+        session = boto3.session.Session()  # type: ignore[attr-defined]
         client = session.client(service_name="secretsmanager")
 
         response = client.get_secret_value(SecretId=secrets_arn)
@@ -49,7 +58,7 @@ def get_secrets() -> dict[str, str]:
         return secrets
 
     except ClientError as e:
-        error_code = e.response["Error"]["Code"]
+        error_code = e.response["Error"]["Code"]  # type: ignore[typeddict-item]
         if error_code == "DecryptionFailureException":
             raise RuntimeError(
                 "Secrets Manager can't decrypt the secret using the provided KMS key"
