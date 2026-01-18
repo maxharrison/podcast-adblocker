@@ -251,7 +251,14 @@ class DashboardAPIClient:
         return response.json()
 
     def get_stats(self) -> dict:
-        return self._request("GET", "/stats")
+        stats = self._request("GET", "/stats")
+        # Transform API response to match dashboard expectations
+        return {
+            "total_episodes": stats.get("total_episodes", 0),
+            "total_ads_removed": stats.get("total_ads_removed", 0),
+            "total_ad_time_seconds": stats.get("total_ads_removed_seconds", 0),
+            "failures_today": stats.get("failed_episodes", 0),
+        }
 
     def list_podcasts(self) -> list[dict]:
         return self._request("GET", "/podcasts")
@@ -264,13 +271,59 @@ class DashboardAPIClient:
             params["podcast_id"] = podcast_id
         if status:
             params["status"] = status
-        return self._request("GET", "/episodes", params=params)
+        response = self._request("GET", "/episodes", params=params)
+        episodes = response.get("episodes", [])
+        # Transform API response to match dashboard expectations
+        return [
+            {
+                "id": f"{ep['feed_guid']}/{ep['episode_guid']}",
+                "podcast_id": ep.get("feed_guid"),
+                "podcast_title": ep.get("podcast_title"),
+                "podcast_artwork_url": ep.get("image_url", ""),
+                "title": ep.get("title"),
+                "status": ep.get("status"),
+                "cleaned_audio_url": ep.get("episode_url"),
+                "original_duration_seconds": ep.get("original_duration_seconds"),
+                "cleaned_duration_seconds": ep.get("final_duration_seconds"),
+                "total_ad_duration_seconds": ep.get("ads_removed_seconds", 0),
+                "ad_segment_count": ep.get("ad_count", 0),
+                "processed_at": ep.get("completed_at") or ep.get("updated_at"),
+                "error_message": ep.get("error_message"),
+            }
+            for ep in episodes
+        ]
 
     def get_episode(self, episode_id: str) -> dict | None:
         return self._request("GET", f"/episodes/{episode_id}")
 
     def search_itunes(self, query: str) -> list[dict]:
-        return self._request("GET", "/podcasts/search", params={"q": query})
+        """Search iTunes for podcasts using the real iTunes Search API."""
+        if not query:
+            return []
+
+        try:
+            response = self.client.get(
+                "https://itunes.apple.com/search",
+                params={"term": query, "media": "podcast", "limit": 5},
+                timeout=10,
+            )
+            response.raise_for_status()
+            data = response.json()
+
+            results = []
+            for item in data.get("results", []):
+                results.append(
+                    {
+                        "id": str(item.get("collectionId", "")),
+                        "title": item.get("collectionName", ""),
+                        "artist": item.get("artistName", ""),
+                        "artwork_url": item.get("artworkUrl100", ""),
+                        "feed_url": item.get("feedUrl", ""),
+                    }
+                )
+            return results
+        except Exception:
+            return []
 
     def add_podcast(self, feed_url: str) -> dict:
         return self._request("POST", "/podcasts", json={"feed_url": feed_url})
