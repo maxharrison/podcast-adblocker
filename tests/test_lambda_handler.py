@@ -11,11 +11,13 @@ class TestLambdaHandler:
         with patch("src.lambda_handler._process_single_podcast") as mock_process:
             mock_process.return_value = {
                 "statusCode": 200,
-                "body": json.dumps({
-                    "message": "Podcast processed successfully",
-                    "episode_url": "https://cdn.example.com/feed123/ep001.ogg",
-                    "podcast_url": "https://example.com/feed.xml",
-                }),
+                "body": json.dumps(
+                    {
+                        "message": "Podcast processed successfully",
+                        "episode_url": "https://cdn.example.com/feed123/ep001.ogg",
+                        "podcast_url": "https://example.com/feed.xml",
+                    }
+                ),
             }
 
             response = lambda_handler(event, None)
@@ -119,12 +121,14 @@ class TestLambdaHandler:
         with patch("src.lambda_handler._process_all_podcasts") as mock_process:
             mock_process.return_value = {
                 "statusCode": 200,
-                "body": json.dumps({
-                    "message": "Processed 2 podcasts",
-                    "processed": 2,
-                    "succeeded": 2,
-                    "failed": 0,
-                }),
+                "body": json.dumps(
+                    {
+                        "message": "Processed 2 podcasts",
+                        "processed": 2,
+                        "succeeded": 2,
+                        "failed": 0,
+                    }
+                ),
             }
 
             response = lambda_handler(event, None)

@@ -33,6 +33,7 @@ class AdvertSegmentResponse(BaseModel):
     start_seconds: float
     end_seconds: float
     description: str
+    clip_url: str | None = None
 
 
 class PodcastResponse(BaseModel):
@@ -104,8 +105,6 @@ class PodcastCreateRequest(BaseModel):
 class PodcastCreateResponse(BaseModel):
     message: str
     feed_url: str
-
-
 
 
 # ============================================================================
@@ -322,6 +321,38 @@ class DynamoDBClient:
         )
         return response.get("Items", [])
 
+    def delete_podcast(self, feed_guid: str) -> bool:
+        """
+        Delete a podcast and all its episodes from DynamoDB.
+
+        Args:
+            feed_guid: The podcast's feed GUID
+
+        Returns:
+            True if podcast was deleted, False if not found
+        """
+        # First check if podcast exists
+        podcast = self.get_podcast(feed_guid)
+        if not podcast:
+            return False
+
+        # Get all episodes for this podcast
+        episodes = self.get_episodes(feed_guid=feed_guid, limit=1000)
+
+        # Delete all episodes
+        for episode in episodes:
+            self.table.delete_item(
+                Key={
+                    "pk": f"PODCAST#{feed_guid}",
+                    "sk": f"EPISODE#{episode['episode_guid']}",
+                }
+            )
+
+        # Delete the podcast metadata
+        self.table.delete_item(Key={"pk": f"PODCAST#{feed_guid}", "sk": "METADATA"})
+
+        return True
+
 
 def get_db_client() -> DynamoDBClient:
     """Dependency to get DynamoDB client."""
@@ -403,6 +434,38 @@ async def add_podcast(
     )
 
 
+class PodcastDeleteResponse(BaseModel):
+    message: str
+    feed_guid: str
+
+
+@app.delete(
+    "/podcasts/{feed_guid}",
+    response_model=PodcastDeleteResponse,
+)
+async def delete_podcast(
+    _: ApiKeyDep,
+    db: DbClientDep,
+    feed_guid: str,
+) -> PodcastDeleteResponse:
+    """
+    Delete a podcast and all its episodes.
+
+    This removes the podcast metadata and all associated episodes from DynamoDB.
+    Note: This does not delete the files from S3/R2 storage.
+    """
+    deleted = db.delete_podcast(feed_guid)
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Podcast not found: {feed_guid}",
+        )
+    return PodcastDeleteResponse(
+        message="Podcast and all episodes deleted successfully.",
+        feed_guid=feed_guid,
+    )
+
+
 @app.get("/episodes", response_model=EpisodeListResponse)
 async def list_episodes(
     _: ApiKeyDep,
@@ -470,6 +533,7 @@ async def get_episode(
                 start_seconds=seg["start_seconds"],
                 end_seconds=seg["end_seconds"],
                 description=seg["description"],
+                clip_url=seg.get("clip_url"),
             )
             for seg in episode["ad_segments"]
         ]
@@ -497,5 +561,3 @@ async def get_episode(
         final_duration_seconds=episode.get("final_duration_seconds"),
         ad_segments=ad_segments,
     )
-
-

@@ -34,7 +34,13 @@ def format_duration(seconds: float | int | None) -> str:
 def format_time_ago(iso_string: str) -> str:
     """Format ISO timestamp as relative time."""
     dt = datetime.fromisoformat(iso_string)
-    now = datetime.now()
+    # Make now timezone-aware if dt is timezone-aware
+    if dt.tzinfo is not None:
+        from datetime import timezone
+
+        now = datetime.now(timezone.utc)
+    else:
+        now = datetime.now()
     diff = now - dt
 
     if diff.days > 0:
@@ -69,7 +75,12 @@ if "client" not in st.session_state:
 client = st.session_state.client
 
 # Header
-st.title("🎙️ Podcast Adblocker")
+col_title, col_nav = st.columns([4, 1])
+with col_title:
+    st.title("🎙️ Podcast Adblocker")
+with col_nav:
+    if st.button("📋 Manage Podcasts"):
+        st.switch_page("pages/podcasts.py")
 
 # Stats row
 stats = client.get_stats()

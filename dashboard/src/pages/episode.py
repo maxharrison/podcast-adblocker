@@ -20,18 +20,19 @@ st.markdown(
 )
 
 
-def format_duration(seconds: float | int | None) -> str:
+def format_duration(seconds) -> str:
     """Format seconds as mm:ss or hh:mm:ss."""
     if seconds is None:
         return "-"
-    seconds = int(seconds)
+    seconds = int(float(seconds))
     if seconds >= 3600:
         return f"{seconds // 3600}:{(seconds % 3600) // 60:02d}:{seconds % 60:02d}"
     return f"{seconds // 60}:{seconds % 60:02d}"
 
 
-def format_timestamp(seconds: int) -> str:
+def format_timestamp(seconds) -> str:
     """Format seconds as mm:ss timestamp."""
+    seconds = int(seconds)
     return f"{seconds // 60}:{seconds % 60:02d}"
 
 
@@ -89,37 +90,48 @@ if not episode:
 # Header
 col1, col2 = st.columns([1, 5])
 with col1:
-    st.image(episode["podcast_artwork_url"], width=100)
+    if episode.get("podcast_artwork_url"):
+        st.image(episode["podcast_artwork_url"], width=100)
+    else:
+        st.markdown("# 🎙️")
 with col2:
-    st.title(episode["title"])
-    st.caption(episode["podcast_title"])
+    st.title(episode.get("title", "Unknown Episode"))
+    st.caption(episode.get("podcast_title", "Unknown Podcast"))
 
 st.divider()
 
 # Episode status and stats
-if episode["status"] == "completed":
+status = episode.get("status", "unknown")
+
+if status == "completed":
     col1, col2, col3 = st.columns(3)
     with col1:
         st.metric(
-            "Original Duration", format_duration(episode["original_duration_seconds"])
+            "Original Duration",
+            format_duration(episode.get("original_duration_seconds")),
         )
     with col2:
         st.metric(
-            "Cleaned Duration", format_duration(episode["cleaned_duration_seconds"])
+            "Cleaned Duration", format_duration(episode.get("cleaned_duration_seconds"))
         )
     with col3:
-        st.metric("Ads Removed", format_duration(episode["total_ad_duration_seconds"]))
+        st.metric(
+            "Ads Removed", format_duration(episode.get("total_ad_duration_seconds", 0))
+        )
 
     st.divider()
 
     # Cleaned episode player
     st.subheader("Cleaned Episode")
-    st.audio(episode["cleaned_audio_url"])
+    if episode.get("cleaned_audio_url"):
+        st.audio(episode["cleaned_audio_url"])
+    else:
+        st.warning("Audio not available")
 
     st.divider()
 
     # Ad segments
-    st.subheader(f"Removed Ads ({episode['ad_segment_count']} segments)")
+    st.subheader(f"Removed Ads ({episode.get('ad_segment_count', 0)} segments)")
 
     # Individual segments
     for i, segment in enumerate(episode.get("ad_segments", [])):
@@ -127,26 +139,31 @@ if episode["status"] == "completed":
             col1, col2 = st.columns([2, 3])
 
             with col1:
-                duration = segment["end_seconds"] - segment["start_seconds"]
+                start = segment.get("start_seconds", 0)
+                end = segment.get("end_seconds", 0)
+                duration = end - start
                 st.markdown(
-                    f"**{i + 1}. {segment['description']}**\n\n"
-                    f"`{format_timestamp(segment['start_seconds'])}` → "
-                    f"`{format_timestamp(segment['end_seconds'])}` "
+                    f"**{i + 1}. {segment.get('description', 'Ad')}**\n\n"
+                    f"`{format_timestamp(start)}` → "
+                    f"`{format_timestamp(end)}` "
                     f"({format_duration(duration)})"
                 )
 
             with col2:
-                st.audio(segment["audio_url"])
+                # Support both clip_url (API) and audio_url (mock)
+                audio_url = segment.get("clip_url") or segment.get("audio_url")
+                if audio_url:
+                    st.audio(audio_url)
 
             st.divider()
 
-elif episode["status"] == "failed":
+elif status == "failed":
     st.error(f"Processing failed: {episode.get('error_message', 'Unknown error')}")
 
     if st.button("🔄 Retry"):
         st.info("Retry functionality not yet implemented")
 
-elif episode["status"] == "processing":
+elif status == "processing":
     st.info("Episode is still processing...")
     if st.button("Refresh"):
         st.rerun()
@@ -155,14 +172,14 @@ elif episode["status"] == "processing":
 with st.expander("Processing Details"):
     st.json(
         {
-            "episode_id": episode["id"],
-            "podcast_id": episode["podcast_id"],
-            "status": episode["status"],
-            "processed_at": episode["processed_at"],
-            "original_duration_seconds": episode["original_duration_seconds"],
+            "episode_id": episode.get("id"),
+            "podcast_id": episode.get("podcast_id"),
+            "status": episode.get("status"),
+            "processed_at": episode.get("processed_at"),
+            "original_duration_seconds": episode.get("original_duration_seconds"),
             "cleaned_duration_seconds": episode.get("cleaned_duration_seconds"),
-            "ad_segment_count": episode["ad_segment_count"],
-            "original_audio_url": episode["original_audio_url"],
+            "ad_segment_count": episode.get("ad_segment_count"),
+            "original_audio_url": episode.get("original_audio_url"),
             "cleaned_audio_url": episode.get("cleaned_audio_url"),
         }
     )

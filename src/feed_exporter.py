@@ -28,6 +28,25 @@ class FeedExporter(Protocol):
         """
         ...
 
+    async def upload_ad_clips(
+        self,
+        clips: list[bytes],
+        feed_guid: str,
+        episode_guid: str,
+    ) -> list[str]:
+        """
+        Upload ad clips to S3.
+
+        Args:
+            clips: List of audio clips as bytes (Opus format)
+            feed_guid: Podcast feed GUID
+            episode_guid: Episode GUID
+
+        Returns:
+            List of public URLs for the uploaded clips
+        """
+        ...
+
 
 class S3FeedExporter(FeedExporter):
     """S3-based feed exporter for Cloudflare R2 or AWS S3."""
@@ -156,6 +175,49 @@ class S3FeedExporter(FeedExporter):
 
             modified_guid = f"{episode_metadata.guid}-podcast-adblocker"
             return self._episode_exists(existing_feed, modified_guid)
+
+    async def upload_ad_clips(
+        self,
+        clips: list[bytes],
+        feed_guid: str,
+        episode_guid: str,
+    ) -> list[str]:
+        """
+        Upload ad clips to S3.
+
+        Args:
+            clips: List of audio clips as bytes (Opus format)
+            feed_guid: Podcast feed GUID
+            episode_guid: Episode GUID
+
+        Returns:
+            List of public URLs for the uploaded clips
+        """
+        if not clips:
+            return []
+
+        urls = []
+        session = aioboto3.Session()
+        async with session.client(
+            "s3",
+            endpoint_url=self.endpoint_url,
+            aws_access_key_id=self.access_key_id,
+            aws_secret_access_key=self.secret_access_key,
+            region_name=self.region,
+        ) as s3:
+            for i, clip in enumerate(clips):
+                key = f"{feed_guid}/ads/{episode_guid}-{i}.ogg"
+                await s3.put_object(
+                    Bucket=self.bucket_name,
+                    Key=key,
+                    Body=clip,
+                    ContentType="audio/ogg",
+                )
+                url = f"{self.public_url}/{key}"
+                urls.append(url)
+                print(f"Uploaded ad clip {i + 1} to {url}")
+
+        return urls
 
     async def _upload_audio(self, s3, key: str, audio_bytes: bytes) -> None:
         """Upload audio file to S3 using multipart upload for large files."""

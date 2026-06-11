@@ -92,6 +92,10 @@ class PodcastProcessor:
                     f"  Ad {i}: {ad.start_seconds:.2f}s - {ad.end_seconds:.2f}s ({ad.description})"
                 )
 
+            print("\nExtracting advertisement clips...")
+            ad_clips = self.audio_editor.extract_segments(audio_buffer, advert_segments)
+            print(f"Extracted {len(ad_clips)} ad clip(s)")
+
             print("\nRemoving advertisement segments from audio...")
             advertisement_free_audio = self.audio_editor.remove_segments(
                 audio_buffer, advert_segments
@@ -110,6 +114,14 @@ class PodcastProcessor:
                 episode_metadata,
             )
 
+            print("\nUploading advertisement clips to S3...")
+            ad_clip_urls = await self.feed_exporter.upload_ad_clips(
+                ad_clips,
+                feed_metadata.guid,
+                episode_metadata.guid,
+            )
+            print(f"Uploaded {len(ad_clip_urls)} ad clip(s)")
+
             # Mark episode as completed
             if self.episode_tracker:
                 self.episode_tracker.complete_episode_processing(
@@ -119,6 +131,7 @@ class PodcastProcessor:
                     advert_segments,
                     original_duration_seconds,
                     final_duration_seconds,
+                    ad_clip_urls,
                 )
 
             print(f"\n✓ Completed: {podcast_name}")

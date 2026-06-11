@@ -17,6 +17,12 @@ class AudioEditor(Protocol):
         """Remove specified segments from audio and return cleaned audio as Opus."""
         ...
 
+    def extract_segments(
+        self, audio_bytes: bytes, segments: list[AdvertSegment]
+    ) -> list[bytes]:
+        """Extract specified segments from audio as individual clips."""
+        ...
+
 
 class PydubAudioEditor(AudioEditor):
     def load_audio(self, audio_bytes: bytes) -> AudioSegment:
@@ -124,3 +130,34 @@ class PydubAudioEditor(AudioEditor):
             keep_segments.append((current_time, total_duration))
 
         return keep_segments
+
+    def extract_segments(
+        self, audio_bytes: bytes, segments: list[AdvertSegment]
+    ) -> list[bytes]:
+        """
+        Extract advertisement segments as individual audio clips.
+
+        Args:
+            audio_bytes: Original audio as bytes
+            segments: List of AdvertSegment objects to extract
+
+        Returns:
+            List of audio clips as bytes in Opus format (OGG container),
+            one for each segment in the same order as the input
+        """
+        if not segments:
+            return []
+
+        audio = AudioSegment.from_file(BytesIO(audio_bytes))
+
+        clips = []
+        for segment in segments:
+            start_ms = int(segment.start_seconds * 1000)
+            end_ms = int(segment.end_seconds * 1000)
+            clip = audio[start_ms:end_ms]
+
+            output_buffer = BytesIO()
+            clip.export(output_buffer, format="ogg", codec="libopus")
+            clips.append(output_buffer.getvalue())
+
+        return clips

@@ -233,6 +233,17 @@ class MockAPIClient:
             "message": "Podcast will be processed on next schedule",
         }
 
+    def delete_podcast(self, podcast_id: str) -> dict:
+        """Delete a podcast and all its episodes."""
+        # Remove from mock data
+        self.podcasts = [p for p in self.podcasts if p["id"] != podcast_id]
+        self.episodes = [e for e in self.episodes if e["podcast_id"] != podcast_id]
+        return {
+            "status": "deleted",
+            "feed_guid": podcast_id,
+            "message": "Podcast and all episodes deleted successfully.",
+        }
+
 
 class DashboardAPIClient:
     """Real API client for production."""
@@ -261,7 +272,24 @@ class DashboardAPIClient:
         }
 
     def list_podcasts(self) -> list[dict]:
-        return self._request("GET", "/podcasts")
+        response = self._request("GET", "/podcasts")
+        podcasts = response.get("podcasts", [])
+        # Transform API response to match dashboard expectations
+        return [
+            {
+                "id": p.get("feed_guid"),
+                "title": p.get("title"),
+                "description": p.get("description"),
+                "artwork_url": p.get("image_url", ""),
+                "feed_url": p.get("feed_url"),
+                "author": p.get("author"),
+                "language": p.get("language"),
+                "category": p.get("category"),
+                "created_at": p.get("created_at"),
+                "updated_at": p.get("updated_at"),
+            }
+            for p in podcasts
+        ]
 
     def list_episodes(
         self, podcast_id: str | None = None, status: str | None = None, limit: int = 20
@@ -294,7 +322,27 @@ class DashboardAPIClient:
         ]
 
     def get_episode(self, episode_id: str) -> dict | None:
-        return self._request("GET", f"/episodes/{episode_id}")
+        # episode_id is "feed_guid/episode_guid"
+        ep = self._request("GET", f"/episodes/{episode_id}")
+        if not ep:
+            return None
+        # Transform API response to match dashboard expectations
+        return {
+            "id": f"{ep['feed_guid']}/{ep['episode_guid']}",
+            "podcast_id": ep.get("feed_guid"),
+            "podcast_title": ep.get("podcast_title"),
+            "podcast_artwork_url": ep.get("image_url", ""),
+            "title": ep.get("title"),
+            "status": ep.get("status"),
+            "cleaned_audio_url": ep.get("episode_url"),
+            "original_duration_seconds": ep.get("original_duration_seconds"),
+            "cleaned_duration_seconds": ep.get("final_duration_seconds"),
+            "total_ad_duration_seconds": ep.get("ads_removed_seconds", 0),
+            "ad_segment_count": ep.get("ad_count", 0),
+            "ad_segments": ep.get("ad_segments", []),
+            "processed_at": ep.get("completed_at") or ep.get("updated_at"),
+            "error_message": ep.get("error_message"),
+        }
 
     def search_itunes(self, query: str) -> list[dict]:
         """Search iTunes for podcasts using the real iTunes Search API."""
@@ -327,6 +375,10 @@ class DashboardAPIClient:
 
     def add_podcast(self, feed_url: str) -> dict:
         return self._request("POST", "/podcasts", json={"feed_url": feed_url})
+
+    def delete_podcast(self, podcast_id: str) -> dict:
+        """Delete a podcast and all its episodes."""
+        return self._request("DELETE", f"/podcasts/{podcast_id}")
 
     def health_check(self) -> dict:
         return self._request("GET", "/health")
