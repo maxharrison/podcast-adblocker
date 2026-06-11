@@ -125,9 +125,13 @@ class TestPodcastProcessor:
         mock_audio_segment = MagicMock()
         mock_audio_segment.__len__ = MagicMock(return_value=60000)  # 60 seconds
         mock_editor.load_audio = MagicMock(return_value=mock_audio_segment)
+        mock_editor.extract_segments = MagicMock(return_value=[b"ad_clip_audio_data"])
         mock_editor.remove_segments = MagicMock(return_value=b"cleaned_audio_data")
         mock_exporter.export = AsyncMock(
             return_value="https://cdn.example.com/abc123feed/ep001.ogg"
+        )
+        mock_exporter.upload_ad_clips = AsyncMock(
+            return_value=["https://cdn.example.com/abc123feed/ads/ep001-0.ogg"]
         )
 
         processor = PodcastProcessor(

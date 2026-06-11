@@ -2,6 +2,8 @@
 
 Downloads podcast episodes, transcribes with Cloudflare Whisper, detects ads using LLMs, and removes them. Uploads cleaned episodes to Cloudflare R2 with RSS feeds.
 
+> currently disabled the events as I am still deving and dont want to waste credits.
+
 ## Features
 
 - Auto-transcription using Cloudflare Workers AI (Whisper)

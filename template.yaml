@@ -10,7 +10,7 @@ Parameters:
 Globals:
   Function:
     Timeout: 900
-    MemorySize: 3072
+    MemorySize: 2048
     EphemeralStorage:
       Size: 512
     Environment:
@@ -135,7 +135,7 @@ Resources:
     Properties:
       Name: podcast-adblocker-hourly-process
       Description: Process all subscribed podcasts every hour
-      ScheduleExpression: rate(1 hour)
+      ScheduleExpression: rate(1 day)
       State: ENABLED
       Targets:
         - Arn: !GetAtt PodcastAdblockerFunction.Arn

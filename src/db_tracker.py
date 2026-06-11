@@ -147,6 +147,7 @@ class EpisodeTracker:
         ad_segments: list[AdvertSegment],
         original_duration_seconds: float,
         final_duration_seconds: float,
+        ad_clip_urls: list[str] | None = None,
     ) -> None:
         """
         Mark an episode as completed.
@@ -159,8 +160,11 @@ class EpisodeTracker:
                 "start_seconds": Decimal(str(seg.start_seconds)),
                 "end_seconds": Decimal(str(seg.end_seconds)),
                 "description": seg.description,
+                "clip_url": ad_clip_urls[i]
+                if ad_clip_urls and i < len(ad_clip_urls)
+                else None,
             }
-            for seg in ad_segments
+            for i, seg in enumerate(ad_segments)
         ]
 
         ads_removed_seconds = Decimal(
@@ -197,7 +201,9 @@ class EpisodeTracker:
                     ":ad_segments": ad_segments_data,
                     ":ad_count": len(ad_segments),
                     ":ads_removed_seconds": ads_removed_seconds,
-                    ":original_duration_seconds": Decimal(str(original_duration_seconds)),
+                    ":original_duration_seconds": Decimal(
+                        str(original_duration_seconds)
+                    ),
                     ":final_duration_seconds": Decimal(str(final_duration_seconds)),
                     ":completed_at": timestamp,
                     ":updated_at": timestamp,
