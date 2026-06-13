@@ -74,7 +74,7 @@ class Transcriber:
         word_timestamps = []
 
         for segment in data["result"]["segments"]:
-            for word in segment["words"]:
+            for word in segment["words"] or []:
                 word_timestamps.append(
                     WordTimestamp(
                         word=word["word"].strip(), start=word["start"], end=word["end"]

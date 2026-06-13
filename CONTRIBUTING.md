@@ -59,7 +59,7 @@ mise tasks
 **Components** (`src/`):
 - `api.py` - Read-only FastAPI (health, stats, podcasts, episodes — no auth, Tailscale-only)
 - `main.py` - Pipeline orchestration; reads `PODCAST_FEED_URLS` env var, processes each feed
-- `transcriber.py` - Parakeet TDT 0.6b v2 (ASR via onnx-asr) + MMS forced alignment (ctc-forced-aligner)
+- `transcriber.py` - Cloudflare Whisper Large v3 Turbo (60s chunks, 3 concurrent requests)
 - `advert_detector.py` - LLM ad detection (Pydantic AI + OpenAI)
 - `audio_editor.py` - Segment removal (pydub), validation
 - `feed_exporter.py` - R2 uploads (multipart >5MB), RSS generation
@@ -71,7 +71,7 @@ mise tasks
 **Data Flow:**
 ```
 PODCAST_FEED_URLS → get_latest_episode_metadata() → check_episode_exists()
-  → download_audio() → Parakeet TDT (ASR) → MMS forced alignment
+  → download_audio() → Cloudflare Whisper (ASR, 60s chunks)
   → detect_advert_segments() [LLM] → remove_segments() [pydub]
   → export() [R2 + RSS] → db.complete_episode_processing()
 ```
@@ -87,22 +87,18 @@ PODCAST_FEED_URLS → get_latest_episode_metadata() → check_episode_exists()
 
 ## Transcription Pipeline
 
-**ASR: `nvidia/parakeet-tdt-0.6b-v2`** via `onnx-asr`
+**ASR: Cloudflare Whisper Large v3 Turbo** (`@cf/openai/whisper-large-v3-turbo`)
 
-- ~10x realtime on CPU (2hr podcast ≈ 12 min on M-series, ≈ 25-40 min on the 8GB home server)
-- Pure ONNX (~600MB), no PyTorch needed for ASR
-- Models cached in `MODEL_CACHE_DIR` / `HF_HOME` (default: `./models/` or `/var/lib/podcast-adblocker/models/`)
-
-**Alignment: `ctc-forced-aligner` with MMS-300m**
-
-- Re-aligns word boundaries against audio after ASR
-- ±80ms accuracy (vs ±1s raw TDT timestamps)
-- Requires torch/torchaudio
+- Audio split into 60s chunks, up to 3 concurrent API requests
+- Word-level timestamps returned by the API
+- Requires `CF_ACCOUNT_ID` and `CF_API_TOKEN`
 
 ## Testing
 
-- **Unit**: Mock HTTP with `respx`; mock ML models via `patch.object`
-- **E2E**: `@pytest.mark.e2e`, needs real credentials in `.env`
+- **Unit**: Mock HTTP with `respx`
+- **E2E** (`@pytest.mark.e2e`): hits real APIs, needs credentials in `.env`
+  - `tests/test_transcriber_e2e.py` — transcription accuracy vs. ground-truth fixture (≥90% WER, ≥80% timing accuracy)
+  - `tests/test_pipeline_e2e.py` — full pipeline: transcribe → detect ads → remove → write `tests/output/ft-news-briefing-clean.ogg`
 - **Async**: `@pytest.mark.asyncio`
 - **Audio**: `Sine().to_audio_segment()` for synthetic test audio (no real podcast files)
 

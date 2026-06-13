@@ -127,8 +127,8 @@ def _build_processor() -> PodcastProcessor:
         Transcriber(account_id=config["CF_ACCOUNT_ID"], api_token=config["CF_API_TOKEN"]),
         OpenAIGPTAdvertDetector(
             api_key=config["OPENAI_API_KEY"],
+            model_name=config["LLM_MODEL"],
             base_url=config.get("OPENAI_BASE_URL") or None,
-            model_name=os.environ.get("LLM_MODEL", "gpt-4o-mini"),
         ),
         PydubAudioEditor(),
         S3FeedExporter(
@@ -183,8 +183,8 @@ async def process_audio_url(audio_url: str, output_path: str) -> None:
     )
     detector = OpenAIGPTAdvertDetector(
         api_key=api_key,
+        model_name=os.environ["LLM_MODEL"],
         base_url=openai_base_url or None,
-        model_name=os.environ.get("LLM_MODEL", "gpt-4o-mini"),
     )
     editor = PydubAudioEditor()
 

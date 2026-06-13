@@ -7,7 +7,7 @@ from .models import WordTimestamp, AdvertSegment
 
 
 class _AdvertSegmentsResponse(BaseModel):
-    advert_segments: list[AdvertSegment]
+    advert_segments: list[AdvertSegment | None]
 
 
 class AdvertDetector(Protocol):
@@ -81,15 +81,15 @@ Make sure the resulting podcast audio **still makes logical sense and flows natu
         result = await self.agent.run(serialized)
 
         # Get the parsed data
-        return result.output.advert_segments or []
+        return [s for s in result.output.advert_segments if s is not None]
 
 
 class OpenAIGPTAdvertDetector(PydanticAIAdvertDetector):
     def __init__(
         self,
         api_key: str,
+        model_name: str,
         base_url: str | None = None,
-        model_name: str = "gpt-4o-mini",
     ):
         self.api_key = api_key
         self.base_url = base_url
