@@ -7,12 +7,9 @@ requires-python = ">=3.13,<3.14"
 dependencies = [
     "aioboto3>=13.3.0",
     "audioop-lts>=0.2.1",
-    "ctc-forced-aligner>=1.0.0",
     "fastapi>=0.115.0",
     "feedparser>=6.0.11",
     "httpx>=0.28.1",
-    "numpy>=2.0.0",
-    "onnx-asr>=0.4.0",
     "pydantic>=2.11.7",
     "pydantic-ai>=1.2.1",
     "pydub>=0.25.1",

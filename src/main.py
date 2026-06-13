@@ -121,11 +121,10 @@ class PodcastProcessor:
 def _build_processor() -> PodcastProcessor:
     config = get_config()
     db_path = os.environ.get("DB_PATH", "podcast-adblocker.db")
-    model_cache_dir = os.environ.get("MODEL_CACHE_DIR")
 
     return PodcastProcessor(
         PodcastDownloader(),
-        Transcriber(model_cache_dir=model_cache_dir),
+        Transcriber(account_id=config["CF_ACCOUNT_ID"], api_token=config["CF_API_TOKEN"]),
         OpenAIGPTAdvertDetector(
             api_key=config["OPENAI_API_KEY"],
             base_url=config.get("OPENAI_BASE_URL") or None,
@@ -172,14 +171,16 @@ async def main(podcast_url: str) -> str:
 async def process_audio_url(audio_url: str, output_path: str) -> None:
     """Download a direct audio URL, remove ads, write to a local file.
 
-    Does not require S3 credentials or a database — only OPENAI_API_KEY.
+    Does not require S3 credentials or a database — only OPENAI_API_KEY + CF creds.
     """
-    model_cache_dir = os.environ.get("MODEL_CACHE_DIR")
     api_key = os.environ["OPENAI_API_KEY"]
     openai_base_url = os.environ.get("OPENAI_BASE_URL", "")
 
     downloader = PodcastDownloader()
-    transcriber = Transcriber(model_cache_dir=model_cache_dir)
+    transcriber = Transcriber(
+        account_id=os.environ["CF_ACCOUNT_ID"],
+        api_token=os.environ["CF_API_TOKEN"],
+    )
     detector = OpenAIGPTAdvertDetector(
         api_key=api_key,
         base_url=openai_base_url or None,
