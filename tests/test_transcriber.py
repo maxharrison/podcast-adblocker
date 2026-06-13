@@ -1,129 +1,182 @@
-import io
-from unittest.mock import MagicMock, patch
-
-import numpy as np
 import pytest
-from pydub.generators import Sine
+import sys
+import os
+import respx
+import httpx
+import ssl
+from unittest.mock import patch
 
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+from src.transcriber import Transcriber
 from src.models import WordTimestamp
-from src.transcriber import SAMPLE_RATE, Transcriber
 
 
-def make_audio(duration_seconds: float = 2.0) -> bytes:
-    tone = Sine(440).to_audio_segment(duration=int(duration_seconds * 1000))
-    buf = io.BytesIO()
-    tone.export(buf, format="mp3")
-    return buf.getvalue()
+class TestTranscriber:
+    def setup_method(self):
+        self.transcriber = Transcriber("test_account_id", "test_api_token")
 
+    def test_init(self):
+        """Test transcriber initialization."""
+        assert self.transcriber.account_id == "test_account_id"
+        assert self.transcriber.api_token == "test_api_token"
 
-class TestTranscriberInit:
-    def test_default_init(self):
-        t = Transcriber()
-        assert t._model_cache_dir is None
-        assert t._asr_model is None
-        assert t._vad is None
-        assert t._align_model is None
+    def test_parse_transcription(self):
+        """Test parsing transcription response."""
+        mock_response = {
+            "result": {
+                "segments": [
+                    {
+                        "words": [
+                            {"word": "Hello", "start": 0.0, "end": 0.5},
+                            {"word": " world", "start": 0.5, "end": 1.0},
+                        ]
+                    },
+                    {
+                        "words": [
+                            {"word": "How", "start": 1.0, "end": 1.3},
+                            {"word": " are", "start": 1.3, "end": 1.6},
+                            {"word": " you", "start": 1.6, "end": 2.0},
+                        ]
+                    },
+                ]
+            }
+        }
 
-    def test_init_with_cache_dir(self):
-        t = Transcriber(model_cache_dir="/tmp/models")
-        assert t._model_cache_dir == "/tmp/models"
+        result = self.transcriber.parse_transcription(mock_response)
 
+        assert len(result) == 5
+        assert all(isinstance(word, WordTimestamp) for word in result)
 
-class TestAudioToArray:
-    def test_converts_to_float32_mono_16khz(self):
-        t = Transcriber()
-        audio = make_audio(1.0)
-        arr = t._audio_to_array(audio)
-
-        assert isinstance(arr, np.ndarray)
-        assert arr.dtype == np.float32
-        # Roughly 1 second of samples at 16kHz
-        assert abs(len(arr) - SAMPLE_RATE) < SAMPLE_RATE * 0.1
-
-    def test_normalised_range(self):
-        t = Transcriber()
-        arr = t._audio_to_array(make_audio(0.5))
-        assert float(arr.max()) <= 1.0
-        assert float(arr.min()) >= -1.0
-
-    def test_stereo_collapsed_to_mono(self):
-        t = Transcriber()
-        stereo = Sine(440).to_audio_segment(duration=500).set_channels(2)
-        buf = io.BytesIO()
-        stereo.export(buf, format="mp3")
-        arr = t._audio_to_array(buf.getvalue())
-        assert arr.ndim == 1
-
-
-@pytest.mark.asyncio
-class TestTranscribeWithMocks:
-    async def test_transcribe_returns_word_timestamps(self):
-        t = Transcriber()
-        seg = MagicMock()
-        seg.text = "hello world"
-        seg.start = 0.0
-        seg.end = 1.0
-        t._asr_model = MagicMock()
-        t._asr_model.with_vad.return_value.recognize.return_value = [seg]
-        t._vad = MagicMock()
-        t._align_model = MagicMock()
-        t._align_tokenizer = MagicMock()
-
-        mock_aligned = [
-            {"text": "hello", "start": 0.0, "end": 0.4},
-            {"text": "world", "start": 0.5, "end": 1.0},
-        ]
-        with (
-            patch.object(t, "_load_models"),
-            patch.object(t, "_align", return_value=mock_aligned),
-        ):
-            result = await t.transcribe(make_audio(1.0))
-
-        assert len(result) == 2
-        assert all(isinstance(w, WordTimestamp) for w in result)
-        assert result[0].word == "hello"
+        assert result[0].word == "Hello"
         assert result[0].start == 0.0
-        assert result[0].end == 0.4
+        assert result[0].end == 0.5
+
         assert result[1].word == "world"
+        assert result[1].start == 0.5
+        assert result[1].end == 1.0
 
-    async def test_transcribe_calls_load_models(self):
-        t = Transcriber()
-        seg = MagicMock()
-        seg.text = "test"
-        seg.start = 0.0
-        seg.end = 0.5
-        t._asr_model = MagicMock()
-        t._asr_model.with_vad.return_value.recognize.return_value = [seg]
-        t._vad = MagicMock()
-        t._align_model = MagicMock()
-        t._align_tokenizer = MagicMock()
+    @pytest.mark.asyncio
+    async def test_combine_transcriptions(self):
+        """Test combining transcription segments with time offsets."""
+        segments = [
+            [
+                WordTimestamp(word="Hello", start=0.0, end=0.5),
+                WordTimestamp(word="world", start=0.5, end=1.0),
+            ],
+            [
+                WordTimestamp(word="How", start=0.0, end=0.3),
+                WordTimestamp(word="are", start=0.3, end=0.6),
+                WordTimestamp(word="you", start=0.6, end=1.0),
+            ],
+        ]
 
-        with (
-            patch.object(t, "_load_models") as mock_load,
-            patch.object(t, "_align", return_value=[]),
-        ):
-            await t.transcribe(make_audio(0.5))
+        result = await self.transcriber.combine_transcriptions(segments)
 
-        mock_load.assert_called_once()
+        assert len(result) == 5
 
-    async def test_transcribe_passes_transcript_to_align(self):
-        t = Transcriber()
-        seg = MagicMock()
-        seg.text = "one two three"
-        seg.start = 0.0
-        seg.end = 0.5
-        t._asr_model = MagicMock()
-        t._asr_model.with_vad.return_value.recognize.return_value = [seg]
-        t._vad = MagicMock()
-        t._align_model = MagicMock()
-        t._align_tokenizer = MagicMock()
+        # First segment should have no offset
+        assert result[0].word == "Hello"
+        assert result[0].start == 0.0
+        assert result[0].end == 0.5
 
-        with (
-            patch.object(t, "_load_models"),
-            patch.object(t, "_align", return_value=[]) as mock_align,
-        ):
-            await t.transcribe(make_audio(0.5))
+        # Second segment should have 60s offset
+        assert result[2].word == "How"
+        assert result[2].start == 60.0
+        assert result[2].end == 60.3
 
-        call_args = mock_align.call_args
-        assert call_args[0][0] == "one two three"
-        assert isinstance(call_args[0][1], np.ndarray)
+    @pytest.mark.asyncio
+    @respx.mock
+    async def test_transcribe_cloudflare_whisper_success(self):
+        """Test successful API call to Cloudflare Whisper."""
+        mock_response = {
+            "result": {
+                "segments": [{"words": [{"word": "test", "start": 0.0, "end": 1.0}]}]
+            }
+        }
+
+        respx.post(
+            "https://api.cloudflare.com/client/v4/accounts/test_account_id/ai/run/@cf/openai/whisper-large-v3-turbo"
+        ).mock(return_value=httpx.Response(200, json=mock_response))
+
+        result = await self.transcriber.transcribe_cloudflare_whisper_large_v3_turbo(
+            b"fake_audio_data"
+        )
+
+        assert result == mock_response
+
+    @pytest.mark.asyncio
+    @respx.mock
+    @patch("asyncio.sleep", return_value=None)  # Mock sleep to avoid delays
+    async def test_transcribe_cloudflare_whisper_retry_on_429(self, mock_sleep):
+        """Test retry logic on rate limit."""
+        mock_response = {
+            "result": {
+                "segments": [{"words": [{"word": "test", "start": 0.0, "end": 1.0}]}]
+            }
+        }
+
+        # First call returns 429, second succeeds
+        route = respx.post(
+            "https://api.cloudflare.com/client/v4/accounts/test_account_id/ai/run/@cf/openai/whisper-large-v3-turbo"
+        ).mock(
+            side_effect=[
+                httpx.Response(429),
+                httpx.Response(200, json=mock_response),
+            ]
+        )
+
+        result = await self.transcriber.transcribe_cloudflare_whisper_large_v3_turbo(
+            b"fake_audio_data"
+        )
+
+        assert result == mock_response
+        assert route.call_count == 2
+        mock_sleep.assert_called_once_with(5)  # Verify it tried to sleep for 5 seconds
+
+    @pytest.mark.asyncio
+    @respx.mock
+    @patch("asyncio.sleep", return_value=None)  # Mock sleep to avoid delays
+    async def test_transcribe_cloudflare_whisper_max_retries_exceeded(self, mock_sleep):
+        """Test that max retries are respected."""
+        # All calls return 429
+        respx.post(
+            "https://api.cloudflare.com/client/v4/accounts/test_account_id/ai/run/@cf/openai/whisper-large-v3-turbo"
+        ).mock(return_value=httpx.Response(429))
+
+        with pytest.raises(httpx.HTTPStatusError):
+            await self.transcriber.transcribe_cloudflare_whisper_large_v3_turbo(
+                b"fake_audio_data"
+            )
+
+        # Should have slept 5 times (once per retry, MAX_RETRIES=5)
+        assert mock_sleep.call_count == 5
+
+    @pytest.mark.asyncio
+    @respx.mock
+    @patch("asyncio.sleep", return_value=None)  # Mock sleep to avoid delays
+    async def test_transcribe_cloudflare_whisper_retry_on_ssl_error(self, mock_sleep):
+        """Test retry logic on SSL errors."""
+        mock_response = {
+            "result": {
+                "segments": [{"words": [{"word": "test", "start": 0.0, "end": 1.0}]}]
+            }
+        }
+
+        # First call raises SSL error, second succeeds
+        route = respx.post(
+            "https://api.cloudflare.com/client/v4/accounts/test_account_id/ai/run/@cf/openai/whisper-large-v3-turbo"
+        ).mock(
+            side_effect=[
+                ssl.SSLError("SSL: SSLV3_ALERT_BAD_RECORD_MAC"),
+                httpx.Response(200, json=mock_response),
+            ]
+        )
+
+        result = await self.transcriber.transcribe_cloudflare_whisper_large_v3_turbo(
+            b"fake_audio_data"
+        )
+
+        assert result == mock_response
+        assert route.call_count == 2
+        mock_sleep.assert_called_once_with(5)  # Verify it tried to sleep for 5 seconds

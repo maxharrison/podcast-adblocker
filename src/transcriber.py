@@ -1,142 +1,165 @@
-import io
-import os
-from typing import Any
-
-import numpy as np
+from typing import List
+import httpx
+import base64
+import asyncio
 from pydub import AudioSegment
-
+import io
+import ssl
 from .models import WordTimestamp
 
-SAMPLE_RATE = 16000
+
+TIMEOUT = 240
+CONNECT_TIMEOUT = 10
+SEGMENT_LENGTH = 60
+MAX_RETRIES = 5
+RETRY_DELAY = 5
+MAX_CONCURRENT_REQUESTS = (
+    3  # Limit concurrent API requests to avoid overwhelming the API
+)
 
 
 class Transcriber:
-    def __init__(self, model_cache_dir: str | None = None) -> None:
-        self._model_cache_dir = model_cache_dir
-        self._asr_model: Any = None
-        self._vad: Any = None
-        self._align_model: Any = None  # onnxruntime InferenceSession
-        self._align_tokenizer: Any = None
+    def __init__(self, account_id: str, api_token: str) -> None:
+        self.account_id = account_id
+        self.api_token = api_token
 
-    def _load_models(self) -> None:
-        import onnxruntime as rt  # type: ignore[import-untyped]
-        import onnx_asr  # type: ignore[import-untyped]
-        from ctc_forced_aligner import AlignmentSingleton  # type: ignore[import-untyped]
-
-        if self._model_cache_dir:
-            os.environ.setdefault("HF_HOME", self._model_cache_dir)
-
-        if self._asr_model is None:
-            print("Loading Parakeet TDT 0.6b v2...")
-            # Disable onnxruntime's pre-allocated memory arena — without this the
-            # encoder allocates buffers sized for its max context (~4009 frames)
-            # regardless of actual input length, pushing peak RSS above 8 GB.
-            sess_opts = rt.SessionOptions()
-            sess_opts.enable_cpu_mem_arena = False
-            self._asr_model = onnx_asr.load_model(
-                "nemo-parakeet-tdt-0.6b-v2", asr_config={"sess_options": sess_opts}
+    async def _retry_request(
+        self, api_url: str, headers: dict, payload: dict, retries: int = MAX_RETRIES
+    ) -> dict:
+        try:
+            print(f"Making API request (retries left: {retries})")
+            httpx_timeout = httpx.Timeout(TIMEOUT, connect=CONNECT_TIMEOUT)
+            async with httpx.AsyncClient(timeout=httpx_timeout) as client:
+                response = await client.post(api_url, headers=headers, json=payload)
+                response.raise_for_status()
+                print("API request successful")
+                return response.json()
+        except (
+            httpx.HTTPStatusError,
+            httpx.TimeoutException,
+            httpx.RequestError,
+            ssl.SSLError,
+        ) as e:
+            print(f"API request failed: {type(e).__name__}: {e}")
+            should_retry = retries > 0 and (
+                isinstance(
+                    e, (httpx.TimeoutException, httpx.RequestError, ssl.SSLError)
+                )
+                or (
+                    isinstance(e, httpx.HTTPStatusError)
+                    and e.response.status_code in (429, *range(500, 600))
+                )
             )
+            if should_retry:
+                print(f"Retrying in {RETRY_DELAY} seconds...")
+                await asyncio.sleep(RETRY_DELAY)
+                return await self._retry_request(api_url, headers, payload, retries - 1)
+            print("Max retries exceeded, raising exception")
+            raise
 
-        if self._vad is None:
-            print("Loading Silero VAD...")
-            self._vad = onnx_asr.load_vad("silero")
+    async def transcribe_cloudflare_whisper_large_v3_turbo(self, audio: bytes) -> dict:
+        api_url = f"https://api.cloudflare.com/client/v4/accounts/{self.account_id}/ai/run/@cf/openai/whisper-large-v3-turbo"
+        headers = {
+            "Authorization": f"Bearer {self.api_token}",
+            "Content-Type": "application/json",
+        }
 
-        if self._align_model is None:
-            print("Loading MMS forced alignment model...")
-            # ctc_forced_aligner loads its InferenceSession without options, so we
-            # temporarily patch the constructor to inject arena=False before it runs.
-            _orig_init = rt.InferenceSession.__init__
+        audio_base64 = base64.b64encode(audio).decode("utf-8")
+        payload = {"audio": audio_base64}
 
-            def _no_arena_init(self_sess: Any, path: Any, *args: Any, sess_options: Any = None, **kw: Any) -> None:
-                if sess_options is None:
-                    sess_options = rt.SessionOptions()
-                sess_options.enable_cpu_mem_arena = False
-                _orig_init(self_sess, path, *args, sess_options=sess_options, **kw)
+        return await self._retry_request(api_url, headers, payload)
 
-            rt.InferenceSession.__init__ = _no_arena_init  # type: ignore[method-assign]
-            try:
-                singleton = AlignmentSingleton()
-            finally:
-                rt.InferenceSession.__init__ = _orig_init  # type: ignore[method-assign]
-            self._align_model = singleton.alignment_model
-            self._align_tokenizer = singleton.alignment_tokenizer
+    def parse_transcription(self, data: dict) -> List[WordTimestamp]:
+        """Parse transcription dict to list of WordTimestamps"""
+        word_timestamps = []
 
-    def _audio_to_array(self, audio: bytes) -> np.ndarray:  # type: ignore[type-arg]
-        segment = AudioSegment.from_file(io.BytesIO(audio))
-        segment = segment.set_channels(1).set_frame_rate(SAMPLE_RATE)
-        samples = np.array(segment.get_array_of_samples(), dtype=np.float32) / 32768.0
-        return samples
+        for segment in data["result"]["segments"]:
+            for word in segment["words"]:
+                word_timestamps.append(
+                    WordTimestamp(
+                        word=word["word"].strip(), start=word["start"], end=word["end"]
+                    )
+                )
 
-    @staticmethod
-    def _clean_for_alignment(text: str) -> str:
-        """Strip characters MMS can't emit: digits, hyphens, percent signs, etc.
-        Hyphens become spaces so compound words stay as separate tokens."""
-        import re
-        text = text.replace("-", " ")
-        text = re.sub(r"[^a-zA-Z\s']", " ", text)
-        return re.sub(r"\s+", " ", text).strip()
+        return word_timestamps
 
-    def _align(self, transcript_text: str, audio_array: "np.ndarray") -> list[dict]:  # type: ignore[type-arg]
-        """Run MMS forced alignment. Returns list of {text, start, end, score} dicts."""
-        from ctc_forced_aligner import (  # type: ignore[import-untyped]
-            generate_emissions,
-            get_alignments,
-            get_spans,
-            postprocess_results,
-            preprocess_text,
+    async def split_audio(self, audio: bytes) -> List[bytes]:
+        """Split audio into segments of specified length in seconds"""
+        print(f"Splitting audio into {SEGMENT_LENGTH}s segments...")
+        # Load audio from bytes
+        audio_segment = AudioSegment.from_file(io.BytesIO(audio))
+        print(f"Audio duration: {len(audio_segment) / 1000:.1f}s")
+
+        # Convert segment_length to milliseconds
+        segment_length_ms = SEGMENT_LENGTH * 1000
+
+        segments = []
+        for i in range(0, len(audio_segment), segment_length_ms):
+            chunk = audio_segment[i : i + segment_length_ms]
+
+            # Export chunk back to bytes
+            buffer = io.BytesIO()
+            chunk.export(buffer, format="mp3")
+            segments.append(buffer.getvalue())
+
+        print(f"Created {len(segments)} audio segments")
+        return segments
+
+    async def combine_transcriptions(
+        self, transcriptions_segments: List[List[WordTimestamp]]
+    ) -> List[WordTimestamp]:
+        """Combine transcription segments with adjusted timestamps"""
+        combined = []
+
+        for segment_index, segment in enumerate(transcriptions_segments):
+            # Calculate time offset for this segment
+            time_offset = segment_index * SEGMENT_LENGTH
+
+            # Adjust timestamps for each word in the segment
+            for word in segment:
+                adjusted_word = WordTimestamp(
+                    word=word.word,
+                    start=word.start + time_offset,
+                    end=word.end + time_offset,
+                )
+                combined.append(adjusted_word)
+
+        return combined
+
+    async def _transcribe_with_semaphore(
+        self, semaphore: asyncio.Semaphore, segment: bytes, index: int
+    ) -> dict:
+        """Transcribe a segment with semaphore-controlled concurrency"""
+        async with semaphore:
+            print(f"Transcribing segment {index + 1}...")
+            return await self.transcribe_cloudflare_whisper_large_v3_turbo(segment)
+
+    async def transcribe(self, audio: bytes) -> List[WordTimestamp]:
+        print("Starting transcription process...")
+        audios = await self.split_audio(audio)
+
+        # Create semaphore to limit concurrent requests
+        semaphore = asyncio.Semaphore(MAX_CONCURRENT_REQUESTS)
+
+        print(
+            f"Transcribing {len(audios)} segments (max {MAX_CONCURRENT_REQUESTS} concurrent)..."
+        )
+        transcriptions = await asyncio.gather(
+            *(
+                self._transcribe_with_semaphore(semaphore, segment, i)
+                for i, segment in enumerate(audios)
+            )
         )
 
-        emissions, stride = generate_emissions(
-            self._align_model, audio_array, batch_size=8
+        print("Parsing transcription results...")
+        transcriptions_segments = [
+            self.parse_transcription(transcription) for transcription in transcriptions
+        ]
+
+        print("Combining transcription segments...")
+        transcription_segments = await self.combine_transcriptions(
+            transcriptions_segments
         )
-        # romanize=False is correct for English
-        tokens_starred, text_starred = preprocess_text(
-            transcript_text, romanize=False, language="eng"
-        )
-        segments, scores, blank_token = get_alignments(
-            emissions, tokens_starred, self._align_tokenizer
-        )
-        spans = get_spans(tokens_starred, segments, blank_token)
-        return postprocess_results(text_starred, spans, stride, scores)  # type: ignore[no-any-return]
 
-    async def transcribe(self, audio: bytes) -> list[WordTimestamp]:
-        self._load_models()
-        assert self._asr_model is not None
-        assert self._vad is not None
-        assert self._align_model is not None
-        assert self._align_tokenizer is not None
-
-        print("Converting audio...")
-        audio_array = self._audio_to_array(audio)
-
-        print("Transcribing with Parakeet TDT + Silero VAD...")
-        segments = list(self._asr_model.with_vad(self._vad).recognize(
-            audio_array, sample_rate=SAMPLE_RATE
-        ))
-        total_words = sum(len(s.text.split()) for s in segments)
-        print(f"Got {total_words} words across {len(segments)} VAD segments")
-
-        # Align each VAD segment independently — aligning the full audio in one
-        # pass causes CTC drift on long recordings (>5 min).
-        print("Running MMS forced alignment per segment...")
-        result: list[WordTimestamp] = []
-        for i, seg in enumerate(segments):
-            if not seg.text.strip():
-                continue
-            start_sample = int(seg.start * SAMPLE_RATE)
-            end_sample = int(seg.end * SAMPLE_RATE)
-            chunk = audio_array[start_sample:end_sample]
-            try:
-                aligned = self._align(self._clean_for_alignment(seg.text), chunk)
-            except Exception as e:
-                print(f"  Segment {i} alignment failed ({e}), skipping")
-                continue
-            for w in aligned:
-                result.append(WordTimestamp(
-                    word=w["text"],
-                    start=round(seg.start + w["start"], 3),
-                    end=round(seg.start + w["end"], 3),
-                ))
-
-        print(f"Alignment complete: {len(result)} words")
-        return result
+        print("Transcription complete")
+        return transcription_segments
