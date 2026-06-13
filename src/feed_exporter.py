@@ -175,7 +175,6 @@ class S3FeedExporter(FeedExporter):
 
     async def _multipart_upload(self, s3, key: str, audio_bytes: bytes) -> None:
         """Upload large file using multipart upload."""
-        # Initiate multipart upload
         response = await s3.create_multipart_upload(
             Bucket=self.bucket_name,
             Key=key,
@@ -183,7 +182,6 @@ class S3FeedExporter(FeedExporter):
         )
         upload_id = response["UploadId"]
 
-        # Upload in 5MB chunks
         chunk_size = 5 * 1024 * 1024
         parts = []
 
@@ -195,7 +193,8 @@ class S3FeedExporter(FeedExporter):
                     Key=key,
                     PartNumber=i,
                     UploadId=upload_id,
-                    Body=chunk,
+                    Body=BytesIO(chunk),
+                    ContentLength=len(chunk),
                 )
                 parts.append(
                     {
