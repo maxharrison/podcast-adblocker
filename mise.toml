@@ -2,25 +2,29 @@
 # https://mise.jdx.dev/
 
 [tools]
-# python = "3.13"
 uv = "latest"
 
 [env]
 _.file = ".env"
 
-# Configure Python to use uv for virtual environment management
 [settings]
 python.uv_venv_auto = true
 
-# Tasks
 [tasks.install]
-description = "Install dependencies using uv"
+description = "Install dependencies"
 run = "uv sync"
 
 [tasks.run]
-description = "Run the podcast processor (requires PODCAST_URL env var)"
+description = "Process all podcasts from PODCAST_FEED_URLS env var"
 run = "uv run python -m src.main"
-env = { PODCAST_URL = "${PODCAST_URL:-}" }
+
+[tasks."run:single"]
+description = "Process a single podcast (requires PODCAST_URL env var)"
+run = "uv run python -m src.main"
+
+[tasks."run:url"]
+description = "Download a direct audio URL, remove ads, write local file (requires AUDIO_URL; optional OUTPUT_PATH)"
+run = "uv run python -m src.main"
 
 [tasks.test]
 description = "Run all tests (excluding e2e)"
@@ -54,129 +58,10 @@ depends = ["lint", "typecheck"]
 description = "Run lint check and typecheck (for CI)"
 depends = ["lint:check", "typecheck"]
 
-[tasks."container:build"]
-description = "Build the Lambda container image"
-run = "podman build -t podcast-adblocker:test ."
-
-[tasks."container:run"]
-description = "Run the Lambda container locally (requires PODCAST_URL env var)"
-run = '''
-set -e
-echo "Building image..."
-podman build -t podcast-adblocker:test .
-echo ""
-echo "Starting Lambda container in background..."
-podman run -d --name podcast-adblocker-test \
-  -p 9000:8080 \
-  --env-file .env \
-  -e AWS_LAMBDA_FUNCTION_TIMEOUT=900 \
-  podcast-adblocker:test
-echo ""
-echo "Waiting for container to be ready..."
-sleep 3
-echo ""
-echo "Invoking Lambda function..."
-echo ""
-if [ -z "$PODCAST_URL" ]; then
-  echo "Error: PODCAST_URL is required. Usage: mise run container:run PODCAST_URL=https://..."
-  podman stop podcast-adblocker-test >/dev/null 2>&1
-  podman rm podcast-adblocker-test >/dev/null 2>&1
-  exit 1
-fi
-echo "Streaming logs from Lambda container:"
-echo "========================================"
-podman logs -f podcast-adblocker-test &
-LOG_PID=$!
-sleep 1
-curl -X POST "http://localhost:9000/2015-03-31/functions/function/invocations" \
-  -H "Content-Type: application/json" \
-  -d "{\"podcast_url\": \"$PODCAST_URL\"}" 2>/dev/null > /tmp/lambda-response.json
-sleep 2
-kill $LOG_PID 2>/dev/null || true
-echo ""
-echo "========================================"
-echo "Lambda Response:"
-cat /tmp/lambda-response.json | jq '.' || cat /tmp/lambda-response.json
-rm -f /tmp/lambda-response.json
-echo ""
-echo "Stopping and removing container..."
-podman stop podcast-adblocker-test >/dev/null 2>&1
-podman rm podcast-adblocker-test >/dev/null 2>&1
-echo "Done!"
-'''
-
-[tasks."container:clean"]
-description = "Stop and remove Lambda test container"
-run = '''
-podman stop podcast-adblocker-test >/dev/null 2>&1 || true
-podman rm podcast-adblocker-test >/dev/null 2>&1 || true
-'''
-
-# SAM tasks
-[tasks."sam:validate"]
-description = "Validate SAM template"
-run = "sam validate"
-
-[tasks."sam:build"]
-description = "Build SAM application"
-run = '''
-# Start podman socket if not running
-systemctl --user start podman.socket
-
-# Use podman socket as docker host
-export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock
-
-# Build with SAM
-sam build
-'''
-
-[tasks."sam:deploy"]
-description = "Deploy SAM application"
-run = '''
-# Ensure podman socket is running
-systemctl --user start podman.socket
-
-# Use podman socket as docker host
-export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock
-
-# Deploy with SAM (with increased timeout for image push)
-AWS_CLIENT_TIMEOUT=300 sam deploy
-'''
-depends = ["sam:build"]
-
-[tasks."sam:setup-secrets"]
-description = "Setup AWS Secrets Manager secret"
-run = "bash scripts/setup-secrets.sh"
-
-[tasks."sam:local:invoke"]
-description = "Invoke Lambda locally with SAM (requires PODCAST_URL env var)"
-run = '''
-if [ -z "$PODCAST_URL" ]; then
-  echo "Error: PODCAST_URL is required"
-  exit 1
-fi
-sam build
-echo "{\"podcast_url\": \"$PODCAST_URL\"}" | sam local invoke PodcastAdblockerFunction --env-vars env.json
-'''
-
-# Dashboard tasks
-[tasks."dashboard:install"]
-description = "Install dashboard dependencies"
-run = "cd dashboard && uv sync"
-
-[tasks."dashboard:run"]
-description = "Run dashboard locally (requires secrets.toml)"
-run = "cd dashboard && uv run streamlit run src/app.py"
-
-[tasks."dashboard:dev"]
-description = "Run dashboard with mock data (no backend required)"
-run = "cd dashboard && USE_MOCK_API=true uv run streamlit run src/app.py"
-
-# API tasks (merged into main project)
 [tasks."api:dev"]
-description = "Run API locally with uvicorn (requires .env)"
+description = "Run API locally with hot reload"
 run = "uv run uvicorn src.api:app --reload --port 8000"
 
 [tasks."api:run"]
-description = "Run API locally with uvicorn"
+description = "Run API locally"
 run = "uv run uvicorn src.api:app --host 0.0.0.0 --port 8000"

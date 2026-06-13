@@ -1,12 +1,13 @@
-import os
 import asyncio
-from .config import get_secrets
+import os
+
+from .config import get_config
+from .db import EpisodeTracker
 from .podcast_downloader import PodcastDownloader
 from .transcriber import Transcriber
 from .advert_detector import OpenAIGPTAdvertDetector
 from .audio_editor import PydubAudioEditor
 from .feed_exporter import S3FeedExporter
-from .db_tracker import EpisodeTracker
 
 
 class PodcastProcessor:
@@ -27,9 +28,8 @@ class PodcastProcessor:
         self.episode_tracker = episode_tracker
 
     async def process_podcast(self, podcast_url: str) -> str:
-        """Process a single podcast: download, transcribe, detect ads, remove ads, export."""
         print(f"\n{'=' * 60}")
-        print(f"Processing podcast from URL: {podcast_url}")
+        print(f"Processing: {podcast_url}")
         print(f"{'=' * 60}")
 
         print("\nFetching latest episode metadata...")
@@ -38,13 +38,9 @@ class PodcastProcessor:
             episode_metadata,
             audio_url,
         ) = await self.podcast_downloader.get_latest_episode_metadata(podcast_url)
-
-        # Auto-detect podcast name from feed metadata
-        podcast_name = feed_metadata.title
-        print(f"Podcast: {podcast_name}")
+        print(f"Podcast: {feed_metadata.title}")
         print(f"Latest episode: {episode_metadata.title}")
 
-        # Register podcast in DynamoDB
         if self.episode_tracker:
             self.episode_tracker.register_podcast(feed_metadata, podcast_url)
 
@@ -52,65 +48,55 @@ class PodcastProcessor:
         exists = await self.feed_exporter.check_episode_exists(
             feed_metadata, episode_metadata
         )
-
         if exists:
-            print("✓ Episode already processed, skipping")
+            print("✓ Already processed, skipping")
             episode_key = f"{feed_metadata.guid}/{episode_metadata.guid}.ogg"
             return f"{self.feed_exporter.public_url}/{episode_key}"
 
-        print("Episode not found in S3, proceeding with processing...")
-
-        # Start tracking episode processing
         if self.episode_tracker:
             self.episode_tracker.start_episode_processing(
                 feed_metadata, episode_metadata
             )
 
         try:
-            print("\nDownloading audio file...")
+            print("\nDownloading audio...")
             audio_buffer, size_mb = await self.podcast_downloader.download_audio(
                 audio_url
             )
-            print(f"Downloaded original audio, size: {size_mb:.2f} MB")
+            print(f"Downloaded {size_mb:.2f} MB")
 
-            # Get original duration for tracking
             original_duration_seconds = (
                 len(self.audio_editor.load_audio(audio_buffer)) / 1000.0
             )
 
-            print("\nTranscribing podcast...")
+            print("\nTranscribing...")
             transcription = await self.transcriber.transcribe(audio_buffer)
-            print(f"Podcast transcribed: {len(transcription)} words")
+            print(f"Transcribed: {len(transcription)} words")
 
-            print("\nDetecting advertisement segments...")
+            print("\nDetecting ads...")
             advert_segments = await self.advert_detector.detect_advert_segments(
                 transcription
             )
-            print(f"Found {len(advert_segments)} advertisement segment(s):")
+            print(f"Found {len(advert_segments)} ad segment(s):")
             for i, ad in enumerate(advert_segments, 1):
                 print(
                     f"  Ad {i}: {ad.start_seconds:.2f}s - {ad.end_seconds:.2f}s ({ad.description})"
                 )
 
-            print("\nRemoving advertisement segments from audio...")
+            print("\nRemoving ads...")
             advertisement_free_audio = self.audio_editor.remove_segments(
                 audio_buffer, advert_segments
             )
-            print("Advertisements removed successfully")
 
-            # Get final duration for tracking
             final_duration_seconds = (
                 len(self.audio_editor.load_audio(advertisement_free_audio)) / 1000.0
             )
 
-            print("\nExporting cleaned episode to S3 and updating RSS feed...")
+            print("\nExporting to R2 and updating RSS...")
             episode_url = await self.feed_exporter.export(
-                advertisement_free_audio,
-                feed_metadata,
-                episode_metadata,
+                advertisement_free_audio, feed_metadata, episode_metadata
             )
 
-            # Mark episode as completed
             if self.episode_tracker:
                 self.episode_tracker.complete_episode_processing(
                     feed_metadata,
@@ -121,68 +107,123 @@ class PodcastProcessor:
                     final_duration_seconds,
                 )
 
-            print(f"\n✓ Completed: {podcast_name}")
+            print(f"\n✓ Done: {feed_metadata.title}")
             return episode_url
 
         except Exception as e:
-            # Mark episode as failed
             if self.episode_tracker:
                 self.episode_tracker.fail_episode_processing(
-                    feed_metadata,
-                    episode_metadata,
-                    str(e),
+                    feed_metadata, episode_metadata, str(e)
                 )
             raise
 
 
-async def main(podcast_url: str) -> str:
-    """
-    Process a single podcast from the given URL.
+def _build_processor() -> PodcastProcessor:
+    config = get_config()
+    db_path = os.environ.get("DB_PATH", "podcast-adblocker.db")
 
-    Args:
-        podcast_url: RSS feed URL of the podcast to process
-
-    Returns:
-        Public URL of the uploaded episode
-    """
-    secrets = get_secrets()
-
-    # Create episode tracker if DynamoDB table is configured
-    episode_tracker: EpisodeTracker | None = None
-    if os.environ.get("DYNAMODB_TABLE_NAME"):
-        episode_tracker = EpisodeTracker()
-
-    processor = PodcastProcessor(
+    return PodcastProcessor(
         PodcastDownloader(),
         Transcriber(
-            secrets["CLOUDFLARE_ACCOUNT_ID"],
-            secrets["CLOUDFLARE_API_TOKEN"],
+            account_id=config["CF_ACCOUNT_ID"], api_token=config["CF_API_TOKEN"]
         ),
         OpenAIGPTAdvertDetector(
-            api_key=secrets["OPENAI_API_KEY"],
+            api_key=config["OPENAI_API_KEY"],
+            model_name=config["LLM_MODEL"],
+            base_url=config.get("OPENAI_BASE_URL") or None,
         ),
         PydubAudioEditor(),
         S3FeedExporter(
-            endpoint_url=secrets["S3_ENDPOINT"],
-            access_key_id=secrets["S3_ACCESS_KEY_ID"],
-            secret_access_key=secrets["S3_SECRET_ACCESS_KEY"],
-            bucket_name=secrets["S3_BUCKET_NAME"],
-            public_url=secrets["S3_PUBLIC_URL"],
+            endpoint_url=config["S3_ENDPOINT"],
+            access_key_id=config["S3_ACCESS_KEY_ID"],
+            secret_access_key=config["S3_SECRET_ACCESS_KEY"],
+            bucket_name=config["S3_BUCKET_NAME"],
+            public_url=config["S3_PUBLIC_URL"],
         ),
-        episode_tracker=episode_tracker,
+        episode_tracker=EpisodeTracker(db_path),
     )
 
-    episode_url = await processor.process_podcast(podcast_url)
-    return episode_url
+
+async def process_all() -> None:
+    feed_urls_env = os.environ.get("PODCAST_FEED_URLS", "")
+    feed_urls = [u.strip() for u in feed_urls_env.split(",") if u.strip()]
+
+    if not feed_urls:
+        print("No feed URLs configured. Set PODCAST_FEED_URLS env var.")
+        return
+
+    processor = _build_processor()
+    succeeded, failed = 0, 0
+    for url in feed_urls:
+        try:
+            await processor.process_podcast(url)
+            succeeded += 1
+        except Exception as e:
+            print(f"Error processing {url}: {e}")
+            failed += 1
+
+    print(f"\nDone: {succeeded} succeeded, {failed} failed")
+
+
+async def main(podcast_url: str) -> str:
+    processor = _build_processor()
+    return await processor.process_podcast(podcast_url)
+
+
+async def process_audio_url(audio_url: str, output_path: str) -> None:
+    """Download a direct audio URL, remove ads, write to a local file.
+
+    Does not require S3 credentials or a database — only OPENAI_API_KEY + CF creds.
+    """
+    api_key = os.environ["OPENAI_API_KEY"]
+    openai_base_url = os.environ.get("OPENAI_BASE_URL", "")
+
+    downloader = PodcastDownloader()
+    transcriber = Transcriber(
+        account_id=os.environ["CF_ACCOUNT_ID"],
+        api_token=os.environ["CF_API_TOKEN"],
+    )
+    detector = OpenAIGPTAdvertDetector(
+        api_key=api_key,
+        model_name=os.environ["LLM_MODEL"],
+        base_url=openai_base_url or None,
+    )
+    editor = PydubAudioEditor()
+
+    print(f"Downloading audio from {audio_url} ...")
+    audio_bytes, size_mb = await downloader.download_audio(audio_url)
+    print(f"Downloaded {size_mb:.2f} MB")
+
+    print("Transcribing...")
+    transcription = await transcriber.transcribe(audio_bytes)
+    print(f"Transcribed {len(transcription)} words")
+
+    print("Detecting ads...")
+    ad_segments = await detector.detect_advert_segments(transcription)
+    if ad_segments:
+        print(f"Found {len(ad_segments)} ad segment(s):")
+        for i, ad in enumerate(ad_segments, 1):
+            print(
+                f"  Ad {i}: {ad.start_seconds:.1f}s – {ad.end_seconds:.1f}s  ({ad.description})"
+            )
+    else:
+        print("No ads detected")
+
+    print("Removing ads...")
+    clean_audio = editor.remove_segments(audio_bytes, ad_segments)
+
+    with open(output_path, "wb") as f:
+        f.write(clean_audio)
+    print(f"Written to {output_path}")
 
 
 if __name__ == "__main__":
-    # Get podcast URL from environment variable
-    url = os.environ.get("PODCAST_URL")
-    if not url:
-        raise ValueError(
-            "PODCAST_URL environment variable is required. "
-            "Usage: PODCAST_URL=https://... python -m src.main"
-        )
-
-    asyncio.run(main(url))
+    audio_url = os.environ.get("AUDIO_URL")
+    single_url = os.environ.get("PODCAST_URL")
+    if audio_url:
+        output = os.environ.get("OUTPUT_PATH", "output.ogg")
+        asyncio.run(process_audio_url(audio_url, output))
+    elif single_url:
+        asyncio.run(main(single_url))
+    else:
+        asyncio.run(process_all())
