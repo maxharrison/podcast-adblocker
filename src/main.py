@@ -124,7 +124,9 @@ def _build_processor() -> PodcastProcessor:
 
     return PodcastProcessor(
         PodcastDownloader(),
-        Transcriber(account_id=config["CF_ACCOUNT_ID"], api_token=config["CF_API_TOKEN"]),
+        Transcriber(
+            account_id=config["CF_ACCOUNT_ID"], api_token=config["CF_API_TOKEN"]
+        ),
         OpenAIGPTAdvertDetector(
             api_key=config["OPENAI_API_KEY"],
             model_name=config["LLM_MODEL"],
@@ -201,7 +203,9 @@ async def process_audio_url(audio_url: str, output_path: str) -> None:
     if ad_segments:
         print(f"Found {len(ad_segments)} ad segment(s):")
         for i, ad in enumerate(ad_segments, 1):
-            print(f"  Ad {i}: {ad.start_seconds:.1f}s – {ad.end_seconds:.1f}s  ({ad.description})")
+            print(
+                f"  Ad {i}: {ad.start_seconds:.1f}s – {ad.end_seconds:.1f}s  ({ad.description})"
+            )
     else:
         print("No ads detected")
 

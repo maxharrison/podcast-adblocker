@@ -9,7 +9,9 @@ class TestOpenAIGPTAdvertDetector:
     def test_init(self):
         """Test initialization of OpenAIGPTAdvertDetector."""
         detector = OpenAIGPTAdvertDetector(
-            api_key="test-key", model_name="gpt-4o-mini", base_url="https://api.openai.com/v1"
+            api_key="test-key",
+            model_name="gpt-4o-mini",
+            base_url="https://api.openai.com/v1",
         )
 
         assert detector.api_key == "test-key"
