@@ -4,9 +4,9 @@ Downloads podcast episodes, transcribes locally with Parakeet TDT + MMS forced a
 
 ## Features
 
-- Local transcription using [Parakeet TDT 0.6b v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) (~10x realtime)
-- ±80ms word timestamp accuracy via MMS forced alignment
-- LLM-based ad detection (OpenAI GPT via Cloudflare AI Gateway)
+- Cloud transcription using Cloudflare Whisper Large v3 Turbo (60s chunks, 3 concurrent requests)
+- Word-level timestamps from Whisper API
+- LLM-based ad detection (OpenAI-compatible via Cloudflare AI Gateway)
 - Audio ad removal and re-encoding
 - Cloudflare R2 storage with public RSS feed hosting
 - SQLite episode tracking
@@ -24,6 +24,9 @@ This project runs as a NixOS module in the [server repo](https://github.com/maxh
 ```bash
 OPENAI_API_KEY=...
 OPENAI_BASE_URL=https://gateway.ai.cloudflare.com/v1/ACCOUNT_ID/podcast-adblocker/openai
+LLM_MODEL=openai/gpt-4o-mini
+CF_ACCOUNT_ID=...
+CF_API_TOKEN=...
 S3_ENDPOINT=https://ACCOUNT_ID.r2.cloudflarestorage.com
 S3_ACCESS_KEY_ID=...
 S3_SECRET_ACCESS_KEY=...
@@ -77,7 +80,7 @@ systemd timer (hourly)
   Download RSS → Download audio
         |
         v
-  Parakeet TDT (ASR) → MMS forced alignment → word timestamps
+  Cloudflare Whisper Large v3 Turbo (ASR) → word timestamps
         |
         v
   LLM ad detection → Remove ad segments
@@ -91,7 +94,7 @@ FastAPI (read-only) → SQLite
 **Files:**
 - `src/main.py` - Pipeline orchestration and CLI entrypoint
 - `src/api.py` - Read-only FastAPI monitoring endpoints
-- `src/transcriber.py` - Parakeet TDT + MMS forced alignment
+- `src/transcriber.py` - Cloudflare Whisper Large v3 Turbo (ASR, word timestamps)
 - `src/db.py` - SQLite episode tracking
 - `src/config.py` - Plain `os.environ` config
 - `src/podcast_downloader.py` - RSS & audio downloads
