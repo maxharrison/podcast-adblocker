@@ -49,8 +49,14 @@ async def test_transcribe_ft_news_briefing():
     )
 
     report = format_accuracy_report(
-        word_accuracy, subs, dels, ins, total,
-        timing_accuracy, timing_correct, timing_total,
+        word_accuracy,
+        subs,
+        dels,
+        ins,
+        total,
+        timing_accuracy,
+        timing_correct,
+        timing_total,
         tolerance=TIMING_TOLERANCE_S,
     )
     print(f"\n{report}")

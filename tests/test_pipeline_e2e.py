@@ -52,7 +52,9 @@ async def test_full_pipeline_outputs_clean_audio():
     if ad_segments:
         print(f"Found {len(ad_segments)} ad segment(s):")
         for i, ad in enumerate(ad_segments, 1):
-            print(f"  Ad {i}: {ad.start_seconds:.1f}s – {ad.end_seconds:.1f}s  ({ad.description})")
+            print(
+                f"  Ad {i}: {ad.start_seconds:.1f}s – {ad.end_seconds:.1f}s  ({ad.description})"
+            )
     else:
         print("No ads detected")
 
