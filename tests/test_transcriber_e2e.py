@@ -1,90 +1,69 @@
-# import pytest
-# import os
-# import sys
-# import json
+"""E2E transcription test — hits real Cloudflare Whisper API.
 
-# sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+Requires CF_ACCOUNT_ID and CF_API_TOKEN in .env.
+Run with:  mise run e2e
+Skip with: mise run test  (unit tests only)
+"""
 
-# from src.transcriber import Transcriber
-# from src.models import WordTimestamp
-# from tests.utils.transcription_accuracy import (
-#     calculate_word_accuracy,
-#     calculate_timing_accuracy,
-#     format_accuracy_report,
-# )
+import json
+import os
+from pathlib import Path
+
+import pytest
+
+from src.transcriber import Transcriber
+from tests.utils.transcription_accuracy import (
+    calculate_timing_accuracy,
+    calculate_word_accuracy,
+    format_accuracy_report,
+)
+
+FIXTURES = Path(__file__).parent / "fixtures"
+AUDIO_FILE = FIXTURES / "ft-news-briefing.mp3"
+EXPECTED_FILE = FIXTURES / "ft-news-briefing-expected.json"
+
+WORD_ACCURACY_THRESHOLD = 90.0
+TIMING_ACCURACY_THRESHOLD = 80.0
+TIMING_TOLERANCE_S = 0.5
 
 
-# @pytest.mark.asyncio
-# @pytest.mark.e2e
-# class TestTranscriberE2E:
-#     def setup_method(self):
-#         self.account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID")
-#         self.api_token = os.getenv("CLOUDFLARE_API_TOKEN")
+@pytest.mark.e2e
+@pytest.mark.asyncio
+async def test_transcribe_ft_news_briefing():
+    account_id = os.environ.get("CF_ACCOUNT_ID")
+    api_token = os.environ.get("CF_API_TOKEN")
+    if not account_id or not api_token:
+        pytest.skip("CF_ACCOUNT_ID and CF_API_TOKEN required")
 
-#         if not self.account_id or not self.api_token:
-#             pytest.skip(
-#                 "CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN required for this E2E test"
-#             )
+    expected = json.loads(EXPECTED_FILE.read_text())
+    audio = AUDIO_FILE.read_bytes()
 
-#         self.transcriber = Transcriber(self.account_id, self.api_token)
+    transcriber = Transcriber(account_id=account_id, api_token=api_token)
+    result = await transcriber.transcribe(audio)
 
-#     def load_test_audio(self, filename):
-#         fixture_path = os.path.join(os.path.dirname(__file__), "fixtures", filename)
-#         with open(fixture_path, "rb") as f:
-#             return f.read()
+    assert len(result) > 0, "Transcription should not be empty"
 
-#     async def test_transcribe(
-#         self, word_accuracy_threshold=95.0, timing_accuracy_threshold=95.0
-#     ):
-#         fixture_path = os.path.join(
-#             os.path.dirname(__file__), "fixtures", "ft-news-briefing-expected.json"
-#         )
-#         with open(fixture_path, "r") as f:
-#             expected = json.load(f)
+    word_accuracy, subs, dels, ins, total = calculate_word_accuracy(result, expected)
+    timing_accuracy, timing_correct, timing_total = calculate_timing_accuracy(
+        result, expected, tolerance_seconds=TIMING_TOLERANCE_S
+    )
 
-#         audio_data = self.load_test_audio("ft-news-briefing.mp3")
-#         actual = await self.transcriber.transcribe(audio_data)
+    report = format_accuracy_report(
+        word_accuracy,
+        subs,
+        dels,
+        ins,
+        total,
+        timing_accuracy,
+        timing_correct,
+        timing_total,
+        tolerance=TIMING_TOLERANCE_S,
+    )
+    print(f"\n{report}")
 
-#         assert isinstance(actual, list)
-#         assert len(actual) > 0, "Transcription should not be empty"
-#         for segment in actual:
-#             assert isinstance(segment, WordTimestamp)
-
-#         # Calculate accuracy metrics using Word Error Rate (WER)
-#         word_accuracy, subs, dels, ins, total_words = calculate_word_accuracy(
-#             actual, expected
-#         )
-#         timing_accuracy, timing_correct, timing_total = calculate_timing_accuracy(
-#             actual, expected, tolerance_seconds=0.5
-#         )
-
-#         # Assert accuracy thresholds
-#         word_pass = word_accuracy >= word_accuracy_threshold
-#         timing_pass = timing_accuracy >= timing_accuracy_threshold
-#         overall_pass = word_pass and timing_pass
-
-#         # Generate and print report
-#         report = format_accuracy_report(
-#             word_accuracy,
-#             subs,
-#             dels,
-#             ins,
-#             total_words,
-#             timing_accuracy,
-#             timing_correct,
-#             timing_total,
-#         )
-
-#         status = "✓ PASS" if overall_pass else "✗ FAIL"
-#         print(f"\n{report}")
-#         print(f"\nTest Result: {status}")
-
-#         if not word_pass:
-#             print(f"  - Word accuracy {word_accuracy:.2f}% is below 90% threshold")
-#         if not timing_pass:
-#             print(f"  - Timing accuracy {timing_accuracy:.2f}% is below 80% threshold")
-
-#         assert word_pass, f"Word accuracy {word_accuracy:.2f}% is below 90% threshold"
-#         assert timing_pass, (
-#             f"Timing accuracy {timing_accuracy:.2f}% is below 80% threshold"
-#         )
+    assert word_accuracy >= WORD_ACCURACY_THRESHOLD, (
+        f"Word accuracy {word_accuracy:.2f}% below {WORD_ACCURACY_THRESHOLD}% threshold"
+    )
+    assert timing_accuracy >= TIMING_ACCURACY_THRESHOLD, (
+        f"Timing accuracy {timing_accuracy:.2f}% below {TIMING_ACCURACY_THRESHOLD}% threshold"
+    )

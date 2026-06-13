@@ -8,3 +8,5 @@ __pycache__/
 .ruff_cache/
 .aws-sam/
 dashboard/.streamlit/secrets.toml
+models/
+*.db

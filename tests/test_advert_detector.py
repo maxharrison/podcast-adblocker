@@ -9,7 +9,9 @@ class TestOpenAIGPTAdvertDetector:
     def test_init(self):
         """Test initialization of OpenAIGPTAdvertDetector."""
         detector = OpenAIGPTAdvertDetector(
-            api_key="test-key", base_url="https://api.openai.com/v1"
+            api_key="test-key",
+            model_name="gpt-4o-mini",
+            base_url="https://api.openai.com/v1",
         )
 
         assert detector.api_key == "test-key"
@@ -18,14 +20,14 @@ class TestOpenAIGPTAdvertDetector:
 
     def test_init_defaults(self):
         """Test initialization with default values."""
-        detector = OpenAIGPTAdvertDetector(api_key="test-key")
+        detector = OpenAIGPTAdvertDetector(api_key="test-key", model_name="gpt-4o-mini")
 
         assert detector.api_key == "test-key"
         assert detector.base_url is None
 
     def test_serialize_word_timestamps(self):
         """Test serialization of word timestamps."""
-        detector = OpenAIGPTAdvertDetector(api_key="test-key")
+        detector = OpenAIGPTAdvertDetector(api_key="test-key", model_name="gpt-4o-mini")
 
         words = [
             WordTimestamp(word="Welcome", start=0.0, end=0.5),
@@ -47,14 +49,14 @@ class TestOpenAIGPTAdvertDetector:
 
     def test_serialize_empty_words(self):
         """Test serialization of empty list."""
-        detector = OpenAIGPTAdvertDetector(api_key="test-key")
+        detector = OpenAIGPTAdvertDetector(api_key="test-key", model_name="gpt-4o-mini")
 
         result = detector.serialize_word_timestamps([])
         assert result == ""
 
     def test_serialize_word_timestamps_with_longer_text(self):
         """Test serialization with a more realistic example."""
-        detector = OpenAIGPTAdvertDetector(api_key="test-key")
+        detector = OpenAIGPTAdvertDetector(api_key="test-key", model_name="gpt-4o-mini")
 
         words = [
             WordTimestamp(word="This", start=5.0, end=5.3),
@@ -79,10 +81,16 @@ class TestOpenAIGPTAdvertDetector:
         import os
 
         api_key = os.environ.get("OPENAI_API_KEY")
-        if not api_key:
-            pytest.skip("OPENAI_API_KEY not set")
+        model_name = os.environ.get("LLM_MODEL")
+        if not api_key or not model_name:
+            pytest.skip("OPENAI_API_KEY and LLM_MODEL required")
+        assert api_key and model_name  # narrow types
 
-        detector = OpenAIGPTAdvertDetector(api_key=api_key)
+        detector = OpenAIGPTAdvertDetector(
+            api_key=api_key,
+            model_name=model_name,
+            base_url=os.environ.get("OPENAI_BASE_URL") or None,
+        )
 
         # Create word timestamps simulating a transcript with an ad
         words = []
@@ -148,10 +156,16 @@ class TestOpenAIGPTAdvertDetector:
         import os
 
         api_key = os.environ.get("OPENAI_API_KEY")
-        if not api_key:
-            pytest.skip("OPENAI_API_KEY not set")
+        model_name = os.environ.get("LLM_MODEL")
+        if not api_key or not model_name:
+            pytest.skip("OPENAI_API_KEY and LLM_MODEL required")
+        assert api_key and model_name  # narrow types
 
-        detector = OpenAIGPTAdvertDetector(api_key=api_key)
+        detector = OpenAIGPTAdvertDetector(
+            api_key=api_key,
+            model_name=model_name,
+            base_url=os.environ.get("OPENAI_BASE_URL") or None,
+        )
 
         # Create word timestamps with only content (no ads)
         words = [
@@ -166,9 +180,8 @@ class TestOpenAIGPTAdvertDetector:
             WordTimestamp(word="change", start=3.81, end=4.3),
         ]
 
-        # Should raise ValueError when no adverts detected
-        with pytest.raises(ValueError, match="No advert segments detected"):
-            await detector.detect_advert_segments(words)
+        result = await detector.detect_advert_segments(words)
+        assert result == []
 
 
 # Commented out until GeminiAdvertDetector is implemented

@@ -1,8 +1,13 @@
 from typing import Protocol
+from pydantic import BaseModel
 from pydantic_ai import Agent
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.openai import OpenAIProvider
 from .models import WordTimestamp, AdvertSegment
+
+
+class _AdvertSegmentsResponse(BaseModel):
+    advert_segments: list[AdvertSegment | None]
 
 
 class AdvertDetector(Protocol):
@@ -56,9 +61,9 @@ Make sure the resulting podcast audio **still makes logical sense and flows natu
 """.strip()
 
     def __init__(self, model):
-        self.agent: Agent[None, list[AdvertSegment]] = Agent(
+        self.agent: Agent[None, _AdvertSegmentsResponse] = Agent(
             model,
-            output_type=list[AdvertSegment],
+            output_type=_AdvertSegmentsResponse,
             system_prompt=self.SYSTEM_PROMPT,
         )
 
@@ -76,25 +81,21 @@ Make sure the resulting podcast audio **still makes logical sense and flows natu
         result = await self.agent.run(serialized)
 
         # Get the parsed data
-        advert_segments = result.output
-
-        if not advert_segments or len(advert_segments) == 0:
-            raise ValueError("No advert segments detected")
-
-        return advert_segments
+        return [s for s in result.output.advert_segments if s is not None]
 
 
 class OpenAIGPTAdvertDetector(PydanticAIAdvertDetector):
     def __init__(
         self,
         api_key: str,
+        model_name: str,
         base_url: str | None = None,
     ):
         self.api_key = api_key
         self.base_url = base_url
 
         provider = OpenAIProvider(api_key=api_key, base_url=base_url)
-        model = OpenAIChatModel("gpt-5-mini", provider=provider)
+        model = OpenAIChatModel(model_name, provider=provider)
 
         super().__init__(model)
 
