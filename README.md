@@ -1,150 +1,103 @@
 # Podcast Adblocker
 
-Downloads podcast episodes, transcribes with Cloudflare Whisper, detects ads using LLMs, and removes them. Uploads cleaned episodes to Cloudflare R2 with RSS feeds.
+Downloads podcast episodes, transcribes locally with Parakeet TDT + MMS forced alignment, detects ads using LLMs, and removes them. Uploads cleaned episodes to Cloudflare R2 with RSS feeds.
 
 ## Features
 
-- Auto-transcription using Cloudflare Workers AI (Whisper)
-- LLM-based ad detection (OpenAI GPT)
-- Automated ad removal from audio
-- S3/R2 storage with RSS feed generation
-- Event-driven AWS Lambda deployment
-- DynamoDB tracking for processed episodes
-- REST API for managing podcasts and monitoring
+- Local transcription using [Parakeet TDT 0.6b v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) (~10x realtime)
+- ±80ms word timestamp accuracy via MMS forced alignment
+- LLM-based ad detection (OpenAI GPT via Cloudflare AI Gateway)
+- Audio ad removal and re-encoding
+- Cloudflare R2 storage with public RSS feed hosting
+- SQLite episode tracking
+- Read-only FastAPI monitoring API
 
 ## Setup
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for development setup.
 
-### Deployment
+### Deployment (NixOS home server)
 
-This project uses AWS SAM for infrastructure as code.
+This project runs as a NixOS module in the [server repo](https://github.com/maxharrison/server).
 
-#### Initial Setup
-
-1. Install AWS SAM CLI:
-   ```bash
-   pip install aws-sam-cli
-   # or: brew install aws-sam-cli
-   ```
-
-2. Create secrets in AWS Secrets Manager:
-   ```bash
-   mise run sam:setup-secrets
-   ```
-
-   This will:
-   - Upload your `.env` credentials to Secrets Manager
-   - Auto-generate an `API_KEY` for API authentication (or use one from `.env`)
-   - Output the Secret ARN to add to `samconfig.toml`:
-   ```toml
-   parameter_overrides = "SecretsArn=arn:aws:..."
-   ```
-
-3. Deploy the stack:
-   ```bash
-   mise run sam:deploy
-   ```
-
-#### Adding New Podcasts
-
-Podcasts are managed via the API and stored in DynamoDB:
-
+**Secrets** (`secrets/podcast-adblocker.age`):
 ```bash
-# Add a new podcast subscription
-curl -X POST "https://your-url.lambda-url.region.on.aws/podcasts?api_key=YOUR_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"feed_url": "https://example.com/feed.xml"}'
+OPENAI_API_KEY=...
+OPENAI_BASE_URL=https://gateway.ai.cloudflare.com/v1/ACCOUNT_ID/podcast-adblocker/openai
+S3_ENDPOINT=https://ACCOUNT_ID.r2.cloudflarestorage.com
+S3_ACCESS_KEY_ID=...
+S3_SECRET_ACCESS_KEY=...
+S3_BUCKET_NAME=...
+S3_PUBLIC_URL=https://your-bucket.r2.dev
 ```
 
-The podcast will be processed on the next hourly run (or trigger manually with POST /process).
+**Adding podcasts** — edit `hosts/max-server/configuration.nix` in the server repo:
+```nix
+services.podcast-adblocker = {
+  enable = true;
+  feedUrls = [ "https://feeds.example.com/podcast.xml" ];
+};
+```
+
+Then push to main — the server's CI/CD deploys automatically.
 
 ## Usage
 
 ```bash
-# Direct execution
-PODCAST_URL=https://example.com/feed.xml mise run run
+# Process all podcasts from PODCAST_FEED_URLS
+mise run run
 
-# Lambda container test
-PODCAST_URL=https://example.com/feed.xml mise run container:run
+# Process a single podcast
+PODCAST_URL=https://example.com/feed.xml mise run run:single
 ```
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for all commands.
 
-## CI/CD
-
-### GitHub Actions (Automated)
-
-**Secrets:** `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`
-
-Push to `main` -> Tests run -> SAM deploys (if tests pass)
-
-The workflow:
-1. Runs tests and type checking
-2. Builds the SAM application (Docker container)
-3. Deploys to AWS using SAM CLI
-
-### Manual Deployment
-
-```bash
-mise run sam:deploy
-```
-
 ## API Endpoints
 
-The Lambda exposes a Function URL with the following endpoints:
+The read-only API runs at `https://max-server.tail9bc917.ts.net:8320` (Tailscale-only).
 
-| Method | Path | Auth | Description |
-|--------|------|------|-------------|
-| GET | `/health` | No | Health check |
-| GET | `/stats` | Yes | Aggregate statistics |
-| GET | `/podcasts` | Yes | List subscribed podcasts |
-| POST | `/podcasts` | Yes | Add new podcast subscription |
-| GET | `/episodes` | Yes | List episodes (filters: `status`, `podcast_id`, `limit`) |
-| GET | `/episodes/{feed_guid}/{episode_guid}` | Yes | Episode details with ad segments |
-
-**Authentication:** Pass `?api_key=YOUR_API_KEY` as a query parameter.
-
-**Examples:**
-```bash
-# Check health
-curl "https://your-url.lambda-url.region.on.aws/health"
-
-# Get stats
-curl "https://your-url.lambda-url.region.on.aws/stats?api_key=YOUR_API_KEY"
-
-# Add a podcast
-curl -X POST "https://your-url.lambda-url.region.on.aws/podcasts?api_key=YOUR_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"feed_url": "https://example.com/feed.xml"}'
-```
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/health` | Health check |
+| GET | `/stats` | Aggregate statistics |
+| GET | `/podcasts` | List processed podcasts |
+| GET | `/episodes` | List episodes (filters: `status`, `podcast_id`, `limit`) |
+| GET | `/episodes/{feed_guid}/{episode_guid}` | Episode details with ad segments |
 
 ## Architecture
 
 ```
-EventBridge (hourly) -> Lambda (process_all action)
-                            |
-                            v
-                    Read podcasts from DynamoDB
-                            |
-                            v
-                    For each podcast:
-                      Download RSS -> Transcribe (60s segments, parallel)
-                        -> Detect Ads (LLM) -> Remove Ads
-                        -> Upload to R2 + RSS -> Track in DynamoDB
+systemd timer (hourly)
+        |
+        v
+  src/main.py  ←  PODCAST_FEED_URLS env var
+        |
+        v
+  Download RSS → Download audio
+        |
+        v
+  Parakeet TDT (ASR) → MMS forced alignment → word timestamps
+        |
+        v
+  LLM ad detection → Remove ad segments
+        |
+        v
+  Upload to R2 → Generate RSS → Track in SQLite
 
-Dashboard/API -----------> Lambda (Function URL) -> FastAPI
+FastAPI (read-only) → SQLite
 ```
 
 **Files:**
-- `src/main.py` - Pipeline orchestration
-- `src/api.py` - FastAPI application with all endpoints
-- `src/lambda_handler.py` - Lambda entry point (Mangum + direct invocation)
+- `src/main.py` - Pipeline orchestration and CLI entrypoint
+- `src/api.py` - Read-only FastAPI monitoring endpoints
+- `src/transcriber.py` - Parakeet TDT + MMS forced alignment
+- `src/db.py` - SQLite episode tracking
+- `src/config.py` - Plain `os.environ` config
 - `src/podcast_downloader.py` - RSS & audio downloads
-- `src/transcriber.py` - Cloudflare Whisper API
 - `src/advert_detector.py` - LLM ad detection
-- `src/audio_editor.py` - Audio manipulation
-- `src/feed_exporter.py` - S3/R2 & RSS
-- `src/db_tracker.py` - DynamoDB episode tracking
+- `src/audio_editor.py` - Audio segment removal
+- `src/feed_exporter.py` - R2 uploads & RSS generation
+- `src/models.py` - Shared data models
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md#architecture) for details.

@@ -7,12 +7,12 @@ requires-python = ">=3.13,<3.14"
 dependencies = [
     "aioboto3>=13.3.0",
     "audioop-lts>=0.2.1",
-    "boto3>=1.35.0",
+    "ctc-forced-aligner>=1.0.0",
     "fastapi>=0.115.0",
     "feedparser>=6.0.11",
     "httpx>=0.28.1",
-    "jiwer>=4.0.0",
-    "mangum>=0.19.0",
+    "numpy>=2.0.0",
+    "onnx-asr>=0.4.0",
     "pydantic>=2.11.7",
     "pydantic-ai>=1.2.1",
     "pydub>=0.25.1",
@@ -32,16 +32,9 @@ dev = [
 
 [tool.basedpyright]
 typeCheckingMode = "standard"
-exclude = ["dashboard/", ".venv/"]
+exclude = [".venv/"]
 venvPath = "."
 venv = ".venv"
-# reportMissingTypeStubs = false
-# reportUnknownMemberType = "none"
-# reportUnknownParameterType = "none"
-# reportUnknownArgumentType = "none"
-# reportUnknownVariableType = "none"
-# reportUnnecessaryIsInstance = false
-# reportUnusedCallResult = false
 
 [tool.pytest.ini_options]
 filterwarnings = [
