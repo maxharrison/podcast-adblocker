@@ -18,9 +18,11 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) for development setup.
 
 ### Deployment (NixOS home server)
 
-This project runs as a NixOS module in the [server repo](https://github.com/maxharrison/server).
+This project is deployed as a Docker image. CI builds and pushes `ghcr.io/maxharrison/podcast-adblocker` (tags: `latest` and the commit SHA) on every push to main. The [server repo](https://github.com/maxharrison/server) runs the image via `virtualisation.oci-containers` (podman): a long-running container serves the read-only API, and an hourly systemd timer runs the processor (`python -m src.main`) in a one-shot container. Both use `--pull=newer`, so the server picks up new images automatically — no server-repo change needed to ship code updates.
 
-**Secrets** (`secrets/podcast-adblocker.age`):
+The GHCR package must be public (or the server needs registry credentials configured for podman).
+
+**Secrets** (`secrets/podcast-adblocker.age` in the server repo):
 ```bash
 OPENAI_API_KEY=...
 OPENAI_BASE_URL=https://gateway.ai.cloudflare.com/v1/ACCOUNT_ID/podcast-adblocker/openai
@@ -42,7 +44,7 @@ services.podcast-adblocker = {
 };
 ```
 
-Then push to main — the server's CI/CD deploys automatically.
+Then push the server repo to main — its CI/CD deploys the config change. Code changes in this repo only need a push to main here: CI publishes a new image and the server pulls it on the next run.
 
 ## Usage
 
@@ -71,7 +73,7 @@ The read-only API runs at `https://max-server.tail9bc917.ts.net:8320` (Tailscale
 ## Architecture
 
 ```
-systemd timer (hourly)
+systemd timer (hourly) → podman run ghcr.io/maxharrison/podcast-adblocker
         |
         v
   src/main.py  ←  PODCAST_FEED_URLS env var
