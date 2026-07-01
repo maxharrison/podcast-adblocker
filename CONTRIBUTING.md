@@ -50,6 +50,13 @@ mise run check:ci    # Check mode (for CI)
 mise run api:dev     # Run API locally with hot reload (port 8000)
 mise run api:run     # Run API locally
 
+# Docker
+docker build -t podcast-adblocker .                                  # Build image
+docker run --rm -p 8000:8000 podcast-adblocker                       # API
+docker run --rm --env-file .env \
+  -e PODCAST_FEED_URLS=https://feed.xml podcast-adblocker \
+  python -m src.main                                                 # Processor
+
 # View all tasks
 mise tasks
 ```
@@ -111,4 +118,6 @@ Single workflow (`.github/workflows/main.yml`):
 2. Lint check + typecheck (`mise run check:ci`)
 3. Run unit tests (`mise run test`)
 
-Deployment is handled by the [server repo](https://github.com/maxharrison/server) — pushing to main there triggers a NixOS deploy.
+**On pushes to main only**, a `docker` job then builds the image and pushes it to GHCR as `ghcr.io/maxharrison/podcast-adblocker:latest` (plus a commit-SHA tag).
+
+Deployment is handled by the [server repo](https://github.com/maxharrison/server): it runs the GHCR image via podman with `--pull=newer`, so a new image is picked up automatically on the next hourly run / API restart — no server deploy needed for code changes.

@@ -1,0 +1,11 @@
+.git
+.github
+.venv
+.env
+.mise.toml
+.pytest_cache
+.ruff_cache
+__pycache__
+tests
+output.ogg
+*.db
